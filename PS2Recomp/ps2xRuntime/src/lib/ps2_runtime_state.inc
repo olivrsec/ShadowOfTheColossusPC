@@ -341,7 +341,7 @@ void PS2Runtime::processStateRequest()
     savestates::Action action; int slot=0;
     if (!savestates::take(action,slot)) return;
     struct TimingGuard { EeScheduler &scheduler; ~TimingGuard() { scheduler.rebaseHostClockAfterStateOperation(); } } timing{*m_eeScheduler};
-    const auto path=savestates::directory()/(slot==0?"quick.sotcstate":"slot-"+std::to_string(slot)+".sotcstate");
+    const auto path=savestates::path(slot);
     std::string error;
     try {
         if (action==savestates::Action::Delete) {
@@ -429,7 +429,8 @@ void PS2Runtime::processStateRequest()
 #else
                     const char *quickSaved="Estado rápido salvo — F8 carrega.";
 #endif
-                    savestates::complete(!error.empty()?error:slot==0?quickSaved:"Estado salvo no slot "+std::to_string(slot)+".");
+                    savestates::complete(!error.empty()?error:slot==0?quickSaved:slot>=savestates::FirstAutoSlot?"Jogo salvo automaticamente.":
+                                         "Estado salvo no slot "+std::to_string(slot)+".",true);
                 } catch (const std::exception &exception) {
                     savestates::complete("Falha na operação de estado: "+std::string(exception.what()));
                 }
@@ -466,7 +467,7 @@ void PS2Runtime::processStateRequest()
             desktop_input::resetAfterStateLoad();
             ps2pad::resetAfterStateLoad();
             ps2x::achievements::markCasual("save_state");
-            savestates::complete(slot==0?"Estado rápido carregado.":"Estado carregado do slot "+std::to_string(slot)+".");
+            savestates::complete(slot==0?"Estado rápido carregado.":slot>=savestates::FirstAutoSlot?"Salvamento automático carregado.":"Estado carregado do slot "+std::to_string(slot)+".");
         }
     } catch (const std::exception &exception) {
         savestates::complete("Falha na operação de estado: "+std::string(exception.what()));

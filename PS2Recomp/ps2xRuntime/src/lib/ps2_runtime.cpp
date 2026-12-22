@@ -19,6 +19,7 @@
 #include "runtime/native_tuning.h"
 #include "runtime/achievements.h"
 #include "runtime/host_menu.h"
+#include "runtime/host_pause.h"
 #include "ps2_pad_rumble.h"
 #include "runtime/state_manager.h"
 #include "runtime/desktop_input.h"
@@ -1369,6 +1370,11 @@ namespace
     {
         std::lock_guard<std::mutex> stateLock(g_stateAudioMutex);
         auto *out = static_cast<int16_t *>(buffer);
+        if (host_pause::active.load(std::memory_order_relaxed))
+        {
+            std::memset(out, 0, frames * 2u * sizeof(int16_t));
+            return;
+        }
         size_t produced = 0;
         if (ps2x::iop::IopSubsystem *iop = g_spu2AudioSource.load(std::memory_order_acquire))
         {
@@ -3664,7 +3670,7 @@ void PS2Runtime::run()
             if (!hostmenu::isOpen()) {
                 static std::string stateMessage;
                 static double stateMessageAt = 0;
-                const std::string current = savestates::status();
+                const std::string current = hostmenu::stateStatus();
                 if (current != stateMessage) { stateMessage = current; stateMessageAt = GetTime(); }
                 if (!stateMessage.empty() && (savestates::busy() || GetTime()-stateMessageAt < 8.0)) {
                     const int size=18;
@@ -3699,7 +3705,7 @@ void PS2Runtime::run()
 #if defined(PS2X_DESKTOP_VIDEO) && defined(_WIN32) && !defined(__linux__)
             const bool gamePicture = hostFrame.source == desktop_video::FrameSource::Native ||
                                      hostFrame.source == desktop_video::FrameSource::Generated;
-            const bool watchVsync = !directVulkan && gamePicture && !hostmenu::isOpen() &&
+            const bool watchVsync = !directVulkan && gamePicture && !hostmenu::isOpen() && !host_pause::active &&
                                     !savestates::busy() && desktop_video::watchOpenGlVsync();
             const uint64_t syncStart = watchVsync ? native_renderer::nowUs() : 0;
             const uint64_t beforeSwap = watchVsync ? ps2_stats::vif1Submissions.load(std::memory_order_relaxed) : 0;
@@ -3927,7 +3933,7 @@ void PS2Runtime::run()
         const bool traceRealGaps = logStats || tracePresentationStalls;
 #if defined(_WIN32) && !defined(__linux__)
         const bool watchPictureGaps = !directVulkan && desktop_video::watchOpenGlVsync() &&
-            !hostmenu::isOpen() && !savestates::busy() && !ps2_stubs::mpegPlaybackActive();
+            !hostmenu::isOpen() && !host_pause::active && !savestates::busy() && !ps2_stubs::mpegPlaybackActive();
         if (!watchPictureGaps)
             desktop_video::resetOpenGlVsyncPicture();
 #else
@@ -4895,9 +4901,18 @@ void PS2Runtime::run()
 #endif
             desktop_input::poll(hostmenu::inputBlocked());
 #if defined(PS2X_DESKTOP_VIDEO) && defined(PS2X_HAVE_VULKAN) && !defined(__ANDROID__)
-        ps2pad::pollRumble(inputWindow ? glfwGetWindowAttrib(inputWindow, GLFW_FOCUSED) != 0 : IsWindowFocused());
+        const bool windowFocused = inputWindow ? glfwGetWindowAttrib(inputWindow, GLFW_FOCUSED) != 0 : IsWindowFocused();
 #elif defined(PS2X_DESKTOP_VIDEO) && !defined(__ANDROID__)
-        ps2pad::pollRumble(IsWindowFocused());
+        const bool windowFocused = IsWindowFocused();
+#endif
+#if defined(PS2X_DESKTOP_VIDEO) && !defined(__ANDROID__)
+        // A compositor may never report focus: only losing it pauses.
+        static bool hadFocus = false;
+        hadFocus |= windowFocused;
+        const bool gamePaused = coop::role() == coop::Role::Off &&
+            (hostmenu::pausesGame() || (hadFocus && !windowFocused && hostmenu::settings().pauseUnfocused));
+        host_pause::active = gamePaused;
+        ps2pad::pollRumble(windowFocused && !gamePaused);
 #endif
 
         if (WindowShouldClose() || hostmenu::quitRequested()
@@ -4910,6 +4925,7 @@ void PS2Runtime::run()
         )
         {
             RUNTIME_LOG("[run] window close requested, breaking out of loop");
+            savestates::autosaveBeforeExit();
             requestStop();
             break;
         }

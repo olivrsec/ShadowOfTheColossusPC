@@ -33,10 +33,11 @@ DESKTOP_PRESETS = {
     "1": (1, 0, 2, 0, 0, 0),
     "2": (3, 0, 2, 0, 0, 0),
     "3": (4, 2, 6, 2, 0, 0),
-    "5": (1.5, 0, 4, 0, 0, 1),
+    "5": (2, 0, 4, 0, 0, 0),
     "6": (2.5, 0, 5, 1, 1, 1),
     "7": (4, 0, 6, 2, 2, 1),
 }
+DEFAULT_PROFILE = "5"
 GAME_SETTINGS = {
     "vsync": (1, 0, 1), "exact_alpha": (1, 0, 1),
     "frame_generation": (0, 0, 1), "cap30": (0, 0, 1), "volume": (10, 0, 10),
@@ -96,7 +97,7 @@ class Graphics:
 
     def display(self):
         values = self.settings()
-        mode = values.get("screen", "0")
+        mode = values.get("screen", "0" if self.library.is_pal else "3")
         modes = tuple(str(index) for index in range(SCREEN_MODE_COUNT))
         return values.get("fullscreen", "1") == "1", int(mode) if mode in modes else 0
 
@@ -152,7 +153,7 @@ class Graphics:
         profile = values.get("quality_preset")
         if profile in dict(GRAPHICS_PROFILES + LEGACY_PROFILES):
             return profile
-        return "4" if QUALITY_KEYS.intersection(values) else "1"
+        return "4" if QUALITY_KEYS.intersection(values) else DEFAULT_PROFILE
 
     def save_quality_profile(self, profile):
         if profile in dict(GRAPHICS_PROFILES + LEGACY_PROFILES):
@@ -161,7 +162,7 @@ class Graphics:
 
     def game_settings(self):
         stored = self.settings()
-        preset = DESKTOP_PRESETS.get(stored.get("quality_preset"), DESKTOP_PRESETS["1"])
+        preset = DESKTOP_PRESETS.get(stored.get("quality_preset"), DESKTOP_PRESETS[DEFAULT_PROFILE])
         quality_defaults = dict(zip(QUALITY_VALUES, preset))
         result = {}
         for key, (default, lower, upper) in GAME_SETTINGS.items():

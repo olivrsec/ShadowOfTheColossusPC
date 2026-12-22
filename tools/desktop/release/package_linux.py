@@ -37,10 +37,12 @@ Esc: Start (pausa). I: Select (mapa). C: chamar/acelerar Agro. Shift esquerdo: R
 Enter: confirmar nos menus. Backspace: voltar nos menus. Espaço também monta Agro.
 Mouse: câmera. Esquerdo: atacar. Direito: agarrar. Central: ação/luz da espada.
 F1: configurações, liberar cursor e Voltar ao launcher (Sistema).
-Personalize todas as atribuições, sensibilidade e inversão na aba Controles.
-F1/F5/F8/F9/F11 são reservados. Alterações de perfil valem na próxima abertura do jogo.
+Personalize as teclas na aba Controles do launcher. Sensibilidade, inversão e modo de agarrar também mudam no jogo: F1 > Controles.
+F1/F5/F8/F9/F11 são reservados. Teclas novas valem na próxima abertura do jogo.
 F5: salvar estado rápido. F8: carregar estado rápido.
-F1 > Estados: slot rápido e cinco slots manuais, com data, tamanho e exclusão.
+O jogo salva sozinho a cada 5 minutos e ao fechar. Mude o intervalo em F1 > Sistema.
+F1 > Estados: slot rápido, cinco slots manuais e os dois últimos salvamentos automáticos.
+O jogo pausa quando você troca de janela (F1 > Sistema).
 Os estados salvos continuam compatíveis após atualizações do aplicativo para a mesma edição do jogo. Aguarde o fim de vídeos/carregamentos.
 Continuar salvando nos altares permite transferir progresso entre versões.
 Carregar um estado preserva os dados atuais do cartão de memória.

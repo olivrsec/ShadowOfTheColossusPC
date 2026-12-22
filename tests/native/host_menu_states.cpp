@@ -31,6 +31,9 @@ namespace fixture
 namespace desktop_input
 {
     PromptProfile prompts() { return {fixture::promptStyle}; }
+    Options fixtureOptions;
+    Options options() { return fixtureOptions; }
+    void setOptions(const Options &value) { fixtureOptions = value; }
 }
 
 extern "C"
@@ -268,9 +271,9 @@ int main()
     hostmenu::settings().language = 1;
     key(KEY_F1);
     assert(hostmenu::isOpen());
-    for (int i = 0; i < 6; ++i) key(KEY_E);
+    for (int i = 0; i < hostmenu::kStatesTab; ++i) key(KEY_E);
     assert(hostmenu::g_tab == hostmenu::kStatesTab);
-    assert(hostmenu::g_rowRects.size() == 18);
+    assert(hostmenu::g_rowRects.size() == savestates::SlotCount * 3);
     const auto xboxHints = [] {
         return std::any_of(drawn.begin(), drawn.end(), [](const auto &text) { return text.value == "LB/RB"; });
     };
@@ -350,6 +353,23 @@ int main()
     assert(!hostmenu::settings().frameGeneration.load());
     std::puts("PASS: compatibility renderer reports generation unavailable and preserves the native preference");
 
+    // Controls and System settings that change at once.
+    hostmenu::change(hostmenu::kMouseSensitivity, -1);
+    assert(hostmenu::valueText(hostmenu::kMouseSensitivity) == "0.9");
+    hostmenu::change(hostmenu::kGrab, 1);
+    assert(desktop_input::fixtureOptions.grabToggle);
+    hostmenu::change(hostmenu::kAutosave, 1);
+    assert(hostmenu::settings().autosaveMinutes == 10);
+    for (const int minutes : {5, 2, 0, 15})
+    {
+        hostmenu::change(hostmenu::kAutosave, -1);
+        assert(hostmenu::settings().autosaveMinutes == minutes);
+    }
+    // The game waits on settings tabs, and runs where the picture shows the change.
+    key(KEY_F1); hostmenu::g_tab = 0; assert(hostmenu::pausesGame());
+    hostmenu::g_tab = hostmenu::kQualityTab; assert(!hostmenu::pausesGame());
+    key(KEY_F1); assert(!hostmenu::pausesGame());
+
     // System > Multiplayer shows the session and leaves it on a second confirm.
     assert(hostmenu::valueText(hostmenu::kMultiplayer) == "Off");
     hostmenu::change(hostmenu::kMultiplayer, 1);
@@ -379,7 +399,7 @@ int main()
     nativePicture = false; // long 'Requires native renderer' value
     for (const int language : {1, 2})
         for (const auto &[w, h] : {std::pair{640, 480}, std::pair{1024, 720}, std::pair{640, 1080}, std::pair{1920, 1080}})
-            for (const int tab : {0, 1, 2, 3, 4, 5})
+            for (const int tab : {0, 1, 2, 3, 4, 5, 6})
             {
                 hostmenu::settings().language = language; width = w; height = h;
                 hostmenu::g_tab = tab;

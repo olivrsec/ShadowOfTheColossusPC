@@ -24,14 +24,14 @@ bem mais memória de vídeo e tempo de GPU que em 4x.
 ### Perfis gráficos
 
 Escolha um perfil na aba **Gráficos** do launcher ou em **F1 → Qualidade**.
-O perfil Original mantém o padrão da versão anterior para novas instalações.
+Novas instalações começam no Equilibrado. Escolha Original para a imagem do PS2.
 As configurações existentes são carregadas ao abrir o jogo.
 
 | Perfil | Resolução interna | FXAA | Filtro anisotrópico | Detalhe dos modelos | Reflexão e refração |
 | --- | --- | --- | --- | --- | --- |
 | Baixo | 256 × 224 | Desligado | Bilinear | Jogo | 256 px |
 | Original | 512 × 448 | Desligado | Trilinear | Jogo | 256 px |
-| Equilibrado | 768 × 672 | Ligado | 4× | Jogo | 256 px |
+| Equilibrado | 1024 × 896 | Desligado | 4× | Jogo | 256 px |
 | Aprimorado | 1280 × 1120 | Ligado | 8× | Um nível acima | 512 px |
 | Ultra | 2048 × 1792 | Ligado | 16× | Máximo | 1024 px |
 

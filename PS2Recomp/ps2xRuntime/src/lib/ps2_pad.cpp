@@ -542,6 +542,10 @@ bool readLocalPad(uint8_t *data)
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
     const auto desktop = desktop_input::read();
     btns &= ~desktop.buttons;
+    if (desktop_input::grabButton(!(btns & PAD_R1)))
+        clearBit(PAD_R1);
+    else
+        btns |= PAD_R1;
     if (desktop.lx != 128 || desktop.ly != 128) {
         data[6] = desktop.lx; data[7] = desktop.ly;
     }

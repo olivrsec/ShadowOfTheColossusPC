@@ -6,6 +6,7 @@
 // are saved to a small text file.
 
 #include <atomic>
+#include <string>
 
 namespace hostmenu
 {
@@ -25,7 +26,13 @@ namespace hostmenu
     {
         std::atomic<bool> exactAlpha{true}; // GPU renderer: alpha-fail pass
         std::atomic<bool> showFps{true};
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+        std::atomic<int> screenMode{kScreenWidescreen};
+        std::atomic<int> autosaveMinutes{5}; // of play, 0 off
+        std::atomic<bool> pauseUnfocused{true};
+#else
         std::atomic<int> screenMode{kScreenFit};
+#endif
         std::atomic<bool> widescreenActive{false}; // the game has applied its wide projection
         std::atomic<bool> fullscreen{false};
         std::atomic<int> volume{10};   // 0..10
@@ -56,6 +63,12 @@ namespace hostmenu
     // Draws the menu when open; call inside BeginDrawing/EndDrawing.
     void draw(int screenWidth, int screenHeight);
     bool isOpen();
+#if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
+    // Open on a tab whose changes do not need the game running to be seen.
+    bool pausesGame();
+#endif
+    // savestates::status() in the menu's language.
+    std::string stateStatus();
     // True while the menu owns the controller (open, or a button pressed in
     // it is still held): the game sees no input then.
     bool inputBlocked();

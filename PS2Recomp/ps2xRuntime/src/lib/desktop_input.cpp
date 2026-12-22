@@ -38,6 +38,7 @@ uint64_t PromptProfile::variant() const
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <sstream>
@@ -68,6 +69,7 @@ namespace {
     std::array<bool, bindings.size()> previous{};
     bool mouseCamera = true, invertX = false, invertY = false;
     float sensitivity = 1.0f;
+    std::atomic<bool> grabToggle{false}, grabLatched{false};
     bool captured = false, waitingRelease = true;
 #if defined(PS2X_HAVE_VULKAN)
     GLFWwindow *capturedWindow = nullptr;
@@ -117,6 +119,7 @@ void initialize()
     previous = {};
     waitingRelease = true;
     mouseCamera = true; invertX = invertY = false; sensitivity = 1.0f;
+    grabToggle = grabLatched = false;
     lastStyle = PromptStyle::PlayStation;
     pendingPad = false;
     const auto style = manualStyle();
@@ -133,6 +136,7 @@ void initialize()
         if (key == "mouse_camera") mouseCamera = value != 0;
         else if (key == "invert_x") invertX = value != 0;
         else if (key == "invert_y") invertY = value != 0;
+        else if (key == "grab_toggle") grabToggle = value != 0;
         else if (key == "sensitivity") sensitivity = std::clamp(value, 0.1f, 5.0f);
         else if (value >= -7 && value <= 348 && value == std::floor(value)) {
             for (auto &binding : bindings)
@@ -144,6 +148,56 @@ void initialize()
     promptSnapshot.style = style.value_or(lastStyle);
     for (size_t i = 0; i < bindings.size(); ++i)
         promptSnapshot.codes[i] = bindings[i].code;
+}
+
+Options options() { return {mouseCamera, invertX, invertY, grabToggle, sensitivity}; }
+
+void setOptions(const Options &value)
+{
+    mouseCamera = value.mouseCamera;
+    invertX = value.invertX;
+    invertY = value.invertY;
+    sensitivity = std::clamp(value.sensitivity, 0.1f, 5.0f);
+    if (grabToggle.exchange(value.grabToggle) != value.grabToggle)
+        grabLatched = false;
+    const char *profile = std::getenv("PS2X_DESKTOP_INPUT");
+    if (!profile || !*profile)
+        return;
+    const std::filesystem::path path = profile;
+    std::ostringstream text;
+    std::ifstream current(path);
+    for (std::string line; std::getline(current, line);)
+    {
+        const auto key = line.substr(0, line.find('='));
+        if (key != "mouse_camera" && key != "invert_x" && key != "invert_y" && key != "grab_toggle" && key != "sensitivity")
+            text << line << '\n';
+    }
+    current.close();
+    text << "mouse_camera=" << mouseCamera << "\ninvert_x=" << invertX << "\ninvert_y=" << invertY
+         << "\ngrab_toggle=" << value.grabToggle << "\nsensitivity=" << sensitivity << '\n';
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+    auto pending = path;
+    pending += ".tmp";
+    std::ofstream file(pending);
+    file << text.str();
+    file.close();
+    if (file)
+        std::filesystem::rename(pending, path, ec);
+    else
+        std::filesystem::remove(pending, ec);
+}
+
+bool grabButton(bool held)
+{
+    static bool wasHeld = false;
+    const bool pressed = held && !wasHeld;
+    wasHeld = held;
+    if (!grabToggle)
+        return held;
+    if (pressed)
+        grabLatched = !grabLatched;
+    return grabLatched;
 }
 
 void gamepadActivity(PromptStyle style)
@@ -287,6 +341,7 @@ void resetAfterStateLoad()
     std::lock_guard<std::mutex> lock(mutex);
     snapshot = {};
     mouseSnapshot = mouseTravel = {};
+    grabLatched = false;
     cameraKeysSnapshot = 0;
     wheelQueue = wheelPhase = 0;
     sampledAt = Clock::now();
@@ -353,6 +408,9 @@ namespace desktop_input {
 void initialize() {}
 void poll(bool) {}
 void gamepadActivity(PromptStyle) {}
+Options options() { return {}; }
+void setOptions(const Options &) {}
+bool grabButton(bool held) { return held; }
 State read() { return {}; }
 MouseMotion mouseMotion() { return {}; }
 void claimMouseCamera(bool) {}

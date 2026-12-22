@@ -315,6 +315,19 @@ void testMouseCamera(const char *profile)
     menu = false; neutral(); neutral();
     desktop_input::claimMouseCamera(false);
 
+    assert(desktop_input::grabButton(true) && !desktop_input::grabButton(false)); // held, by default
+    auto options = desktop_input::options();
+    options.grabToggle = true;
+    options.sensitivity = 0.3f;
+    std::ofstream(profile) << "jump=66\nsensitivity=2\n";
+    setenv("PS2X_DESKTOP_INPUT", profile, 1);
+    desktop_input::setOptions(options);
+    assert(desktop_input::grabButton(true) && desktop_input::grabButton(false));
+    assert(!desktop_input::grabButton(true) && !desktop_input::grabButton(false));
+    desktop_input::initialize(); // saved, and the key bindings kept
+    assert(desktop_input::options().grabToggle && desktop_input::options().sensitivity == 0.3f);
+    neutral(); neutral(); keys[KEY_B] = true; poll(); assert(packet(data) == 0x1000); neutral();
+
     using namespace sotc_mouse_camera;
     const auto step = [](float stick, float mouse, uint32_t mode, uint32_t buttons = 0, bool aiming = false) {
         float x = stick, y = 0.0f;

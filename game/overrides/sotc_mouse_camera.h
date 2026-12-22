@@ -2,6 +2,8 @@
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "runtime/host_menu.h"
+#include "runtime/state_manager.h"
 #include "sotc_bow_aim.h"
 #include <cstring>
 
@@ -24,6 +26,7 @@ namespace sotc_mouse_camera
     inline constexpr uint32_t kCameraMode = 0x1360u;
     inline constexpr uint32_t kOffsetYaw = 0x40u, kOffsetPitch = 0x50u; // in the yaw / pitch control
     inline constexpr uint32_t kHeldButtons = 0x0118D680u;
+    inline constexpr uint32_t kAttract = 0x01465E38u, kTitleActive = 0x01466DB4u; // the demo and the title menu
     inline constexpr uint32_t kResetOrLook = 0x1u | 0x4u; // L2, L1
     // Nonzero for the game's free camera test, too small to turn the view.
     inline constexpr float kRest = 1e-5f;
@@ -68,6 +71,8 @@ namespace sotc_mouse_camera
         const bool aiming = sotc_bow_aim::aimingFrames > 0;
         if (aiming)
             --sotc_bow_aim::aimingFrames;
+        savestates::autosaveTick(playerMode(mode) && !Ps2FastRead32(rdram, kAttract) && !Ps2FastRead32(rdram, kTitleActive),
+                                 hostmenu::settings().autosaveMinutes.load(std::memory_order_relaxed));
         apply(x, y, travel, mode, Ps2FastRead32(rdram, kHeldButtons), aiming);
         std::memcpy(rdram + xAt, &x, 4);
     }

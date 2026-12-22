@@ -23,7 +23,8 @@ ACTIONS = (
     ("confirm", "Confirmar nos menus · ✕", 257), ("cancel", "Voltar nos menus · ○", 259),
 )
 DEFAULTS = {key: default for key, _, default in ACTIONS}
-DEFAULTS.update(mouse_camera=1, invert_x=0, invert_y=0, sensitivity=1.0)
+SWITCHES = ("mouse_camera", "invert_x", "invert_y", "grab_toggle")
+DEFAULTS.update(mouse_camera=1, invert_x=0, invert_y=0, grab_toggle=0, sensitivity=1.0)
 SPECIAL_KEYS = {32: "Espaço", 256: "Esc", 257: "Enter", 258: "Tab", 259: "Backspace",
                 260: "Insert", 261: "Delete", 262: "→", 263: "←", 264: "↓", 265: "↑",
                 266: "Page Up", 267: "Page Down", 268: "Home", 269: "End",
@@ -68,7 +69,7 @@ class Controls:
                         values[key] = max(.1, min(5., number))
                     elif number.is_integer():
                         code = int(number)
-                        if key in ("mouse_camera", "invert_x", "invert_y") and code in (0, 1):
+                        if key in SWITCHES and code in (0, 1):
                             values[key] = code
                         elif key in dict((a[0], a[2]) for a in ACTIONS) and valid_binding(code):
                             values[key] = code
@@ -86,7 +87,7 @@ class Controls:
         used = [result[key] for key, _, _ in ACTIONS if result[key]]
         if len(used) != len(set(used)):
             raise ValueError(tr("Cada tecla ou botão deve ter apenas uma ação. Remova a atribuição anterior."))
-        for key in ("mouse_camera", "invert_x", "invert_y"):
+        for key in SWITCHES:
             if result[key] not in (0, 1):
                 raise ValueError(tr("Opção de mouse inválida."))
         number = result["sensitivity"]

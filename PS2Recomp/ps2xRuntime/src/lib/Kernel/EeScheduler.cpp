@@ -3,6 +3,7 @@
 
 #include "ps2_log.h"
 #include "ps2_runtime_macros.h"
+#include "runtime/host_pause.h"
 #include "runtime/ps2_stats.h"
 #include "runtime/ps2_thread_load.h"
 #if defined(__ANDROID__)
@@ -21,6 +22,7 @@
 #include <stdexcept>
 #include <bit>
 #include <set>
+#include <thread>
 #include <type_traits>
 
 namespace
@@ -210,13 +212,17 @@ void EeScheduler::run()
 #if defined(__ANDROID__)
         const auto pausedTime = ps2x::android::waitWhilePaused(m_stopRequested);
         if (pausedTime != std::chrono::steady_clock::duration::zero())
+            shiftHostClock(pausedTime);
+#else
+        if (host_pause::active.load(std::memory_order_relaxed))
         {
-            // Resume with the same guest time and VBlank pacing.
-            std::lock_guard lock(m_eventMutex);
-            if (m_hostClockSync)
-                m_hostClockBase += pausedTime;
-            for (ScheduledEvent &event : m_deadlines)
-                event.hostDeadline += pausedTime;
+            const auto begin = std::chrono::steady_clock::now();
+            // Save states still work: a request runs, then the pause goes on.
+            while (host_pause::active.load(std::memory_order_relaxed) &&
+                   !m_stopRequested.load(std::memory_order_relaxed) &&
+                   !m_stateRequestPending.load(std::memory_order_relaxed))
+                std::this_thread::sleep_for(std::chrono::milliseconds(4));
+            shiftHostClock(std::chrono::steady_clock::now() - begin);
         }
 #endif
 
@@ -455,14 +461,16 @@ void EeScheduler::rebaseHostClockAfterStateOperation()
     const auto now = std::chrono::steady_clock::now();
     if (m_stateOperationClockAnchor == std::chrono::steady_clock::time_point{})
         return;
-    const auto paused = now - m_stateOperationClockAnchor;
-    {
-        std::lock_guard lock(m_eventMutex);
-        m_hostClockBase += paused;
-        for (auto &deadline : m_deadlines)
-            deadline.hostDeadline += paused;
-    }
+    shiftHostClock(now - m_stateOperationClockAnchor);
     m_stateOperationClockAnchor = {};
+}
+
+void EeScheduler::shiftHostClock(std::chrono::steady_clock::duration paused)
+{
+    std::lock_guard lock(m_eventMutex);
+    m_hostClockBase += paused;
+    for (auto &deadline : m_deadlines)
+        deadline.hostDeadline += paused;
 }
 
 void EeScheduler::postEvent(EeEvent event)

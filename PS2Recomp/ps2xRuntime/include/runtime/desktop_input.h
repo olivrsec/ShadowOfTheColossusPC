@@ -30,5 +30,14 @@ namespace desktop_input
     // Guest thread reads only this synchronized snapshot, never GLFW state.
     State read();
     PromptProfile prompts();
+    // The in-game Controls tab. Saved to the launcher's keyboard and mouse profile.
+    struct Options {
+        bool mouseCamera = true, invertX = false, invertY = false, grabToggle = false;
+        float sensitivity = 1.0f;
+    };
+    Options options();
+    void setOptions(const Options &options);
+    // Guest side: with grabToggle on, a press of `held` switches it on or off.
+    bool grabButton(bool held);
     void resetAfterStateLoad();
 }

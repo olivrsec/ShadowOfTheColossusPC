@@ -5,6 +5,8 @@
 #if defined(__ANDROID__)
 #include "runtime/ps2_android_runtime.h"
 #endif
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <ctime>
@@ -23,6 +25,11 @@ namespace {
     Action pending = Action::Save;
     int selected = 0;
     std::string message;
+    using Clock = std::chrono::steady_clock;
+    bool inPlay = false;
+    Clock::time_point lastTick;
+    Clock::duration unsavedPlay{};
+    Clock::time_point autosaveRetryAt;
     struct SaveWriter {
         std::thread thread;
         void wait() { if (thread.joinable()) thread.join(); }
@@ -43,12 +50,18 @@ std::filesystem::path directory()
 #endif
     return std::filesystem::current_path() / "savestates";
 }
+std::filesystem::path path(int slot)
+{
+    return directory() / (slot == 0 ? "quick.sotcstate" : slot < FirstAutoSlot ?
+        "slot-" + std::to_string(slot) + ".sotcstate" : "auto-" + std::to_string(slot - FirstAutoSlot + 1) + ".sotcstate");
+}
 void bind(PS2Runtime *runtime)
 {
     // The old executor has stopped. The writer may still need the status mutex.
     saveWriter.wait();
     std::lock_guard<std::mutex> lock(mutex);
-    active = runtime; queued = working = false; message.clear();
+    active = runtime; queued = working = inPlay = false; message.clear();
+    lastTick = {}; unsavedPlay = {};
 }
 void request(Action action, int slot)
 {
@@ -64,7 +77,7 @@ bool tryRequest(Action action, int slot)
     std::lock_guard<std::mutex> lock(mutex);
     if (!active || slot < 0 || slot >= SlotCount || queued || working) return false;
     pending = action; selected = slot; queued = true;
-    message = action == Action::Save ? "Salvando estado…" : action == Action::Load ? "Carregando estado…" : "Removendo estado…";
+    message = action == Action::Save && slot >= FirstAutoSlot ? "" : action == Action::Save ? "Salvando estado…" : action == Action::Load ? "Carregando estado…" : "Removendo estado…";
     active->eeScheduler().notifyStateRequest();
     return true;
 }
@@ -91,20 +104,73 @@ void startSaveWrite(std::function<void()> write)
 }
 namespace { std::atomic<uint64_t> loadCount{0}; }
 uint64_t loads() { return loadCount.load(std::memory_order_acquire); }
-void noteLoaded() { loadCount.fetch_add(1, std::memory_order_acq_rel); }
-void complete(const std::string &value)
-{ std::lock_guard<std::mutex> lock(mutex); message = value; working = false; std::fprintf(stderr,"[state] %s\n",value.c_str()); }
+void noteLoaded()
+{
+    loadCount.fetch_add(1, std::memory_order_acq_rel);
+    std::lock_guard<std::mutex> lock(mutex);
+    unsavedPlay = {};
+}
+void complete(const std::string &value, bool saved)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    if (saved) unsavedPlay = {};
+    else if (pending == Action::Save) autosaveRetryAt = Clock::now() + std::chrono::seconds(15);
+    // A moment that cannot be saved is normal for an autosave: it tries again.
+    message = !saved && pending == Action::Save && selected >= FirstAutoSlot ? "" : value;
+    working = false;
+    std::fprintf(stderr,"[state] %s\n",value.c_str());
+}
+namespace {
+int olderAutoSlot()
+{
+    int older = FirstAutoSlot;
+    std::filesystem::file_time_type oldest = std::filesystem::file_time_type::max();
+    for (int slot = FirstAutoSlot; slot < SlotCount; ++slot)
+    {
+        std::error_code ec;
+        const auto time = std::filesystem::last_write_time(path(slot), ec);
+        if (ec) return slot;
+        if (time < oldest) { oldest = time; older = slot; }
+    }
+    return older;
+}
+}
+void autosaveTick(bool playing, int minutes)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        inPlay = playing && minutes > 0;
+        if (!inPlay) { lastTick = {}; return; }
+        const auto now = Clock::now();
+        if (lastTick != Clock::time_point{}) // pauses and loads are not play
+            unsavedPlay += std::min<Clock::duration>(now - lastTick, std::chrono::milliseconds(100));
+        lastTick = now;
+        if (unsavedPlay < std::chrono::minutes(minutes) || now < autosaveRetryAt) return;
+    }
+    tryRequest(Action::Save, olderAutoSlot());
+}
+void autosaveBeforeExit()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        if (!inPlay || unsavedPlay < std::chrono::seconds(30)) return;
+    }
+    if (!tryRequest(Action::Save, olderAutoSlot())) return;
+    const auto deadline = Clock::now() + std::chrono::seconds(3);
+    while (busy() && Clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+}
 std::array<Slot, SlotCount> slots()
 {
     std::array<Slot, SlotCount> out{};
     for (int i = 0; i < SlotCount; ++i)
     {
-        const auto path = directory() / (i == 0 ? "quick.sotcstate" : "slot-" + std::to_string(i) + ".sotcstate");
+        const auto file = path(i);
         std::error_code ec;
-        if (!std::filesystem::is_regular_file(path, ec)) continue;
-        out[i].bytes = std::filesystem::file_size(path, ec);
+        if (!std::filesystem::is_regular_file(file, ec)) continue;
+        out[i].bytes = std::filesystem::file_size(file, ec);
         if (ec) continue;
-        const auto ft = std::filesystem::last_write_time(path, ec);
+        const auto ft = std::filesystem::last_write_time(file, ec);
         if (ec) continue;
         out[i].exists = true;
         const auto st = std::chrono::time_point_cast<std::chrono::system_clock::duration>(ft - decltype(ft)::clock::now() + std::chrono::system_clock::now());

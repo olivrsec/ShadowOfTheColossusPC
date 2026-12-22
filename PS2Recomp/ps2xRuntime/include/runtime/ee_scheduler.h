@@ -283,6 +283,8 @@ public:
     // Called by the runtime's state-operation scope on every exit (success or
     // failure). Excludes host IO/compression time from clock sync and pacing.
     void rebaseHostClockAfterStateOperation();
+    // Keeps guest time and VBlank pacing across host time the guest did not run.
+    void shiftHostClock(std::chrono::steady_clock::duration paused);
     // The coordinator must quiesce external producers and call these on the
     // executor outside guest execution. No host pointers/functions are stored.
     // Unsupported completion closures fail explicitly instead of being lost.

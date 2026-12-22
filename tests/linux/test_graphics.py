@@ -38,7 +38,7 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(Graphics(self.library).display(),(False,0))
 
     def test_widescreen_round_trips_with_fullscreen_and_window_settings(self):
-        self.assertEqual(self.graphics.display(), (True, 0))
+        self.assertEqual(self.graphics.display(), (True, 3))
         self.graphics.save_display(False, 3, window=4, fsr=True)
         graphics = Graphics(self.library)
         self.assertEqual(graphics.display(), (False, 3))
@@ -72,7 +72,8 @@ class GraphicsTests(unittest.TestCase):
         self.assertEqual(reloaded.menu_language(), "2")
 
     def test_quality_profile_replaces_overrides_but_preserves_other_settings(self):
-        self.assertEqual(self.graphics.quality_profile(), "1")
+        self.assertEqual(self.graphics.quality_profile(), "5")
+        self.assertEqual(self.graphics.game_settings()["render_scale"], 2)
         self.graphics.config.parent.mkdir(parents=True)
         self.graphics.config.write_text(
             "quality_preset=4\nrender_scale=2\nfxaa=0\nwater_detail=0\neffect_detail=2\n"

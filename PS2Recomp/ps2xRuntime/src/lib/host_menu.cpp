@@ -15,7 +15,9 @@
 #include "raylib.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -40,7 +42,7 @@ namespace
     bool g_leaveArmed = false; // so does leaving a multiplayer session
     std::atomic<bool> g_holdBlock{false}; // a button pressed in the menu is still held
     int g_tab = 0, g_item = 0;
-    Rectangle g_tabRects[8]{};
+    Rectangle g_tabRects[9]{};
     std::vector<std::pair<Rectangle, int>> g_rowRects;
     bool g_stateConfirm = false, g_stateConfirmYes = false;
     int g_stateConfirmItem = 0;
@@ -109,6 +111,26 @@ namespace
             {"About", "Sobre"},
             {"States", "Estados"},
             {"Quick state", "Estado rápido"},
+            {"Autosave", "Salvamento automático"},
+            {"Controls", "Controles"},
+            {"Mouse sensitivity", "Sensibilidade do mouse"},
+            {"How far the camera turns when you move the mouse.", "Quanto a câmera gira quando você move o mouse."},
+            {"Mouse camera", "Câmera no mouse"},
+            {"Turns the camera with the mouse. R puts the camera behind Wander.",
+             "Gira a câmera com o mouse. R põe a câmera atrás de Wander."},
+            {"Invert mouse horizontally", "Inverter mouse na horizontal"},
+            {"Invert mouse vertically", "Inverter mouse na vertical"},
+            {"Swaps left and right.", "Troca esquerda e direita."},
+            {"Swaps up and down.", "Troca cima e baixo."},
+            {"Grab", "Agarrar"},
+            {"Hold the button", "Segurar o botão"},
+            {"Press once", "Apertar uma vez"},
+            {"Hold: Wander lets go when you release the button. Press once: he holds on until you press it again. Works on the mouse and on a controller.",
+             "Segurar: Wander solta quando você solta o botão. Apertar uma vez: ele segura até você apertar de novo. Vale para o mouse e para o controle."},
+            {"Saves your position after this much play and when you close the game. Load it in the States tab. It keeps the last two.",
+             "Salva sua posição depois desse tempo de jogo e quando você fecha o jogo. Carregue na aba Estados. Guarda os dois últimos."},
+            {"Pause in background", "Pausar em segundo plano"},
+            {"Pauses the game when you switch to another window.", "Pausa o jogo quando você muda para outra janela."},
             {"Empty", "Vazio"},
             {"Save", "Salvar"},
             {"Load", "Carregar"},
@@ -233,6 +255,13 @@ namespace
 #ifdef PS2X_DESKTOP_VIDEO
         kCampaignLanguage,
         kMultiplayer,
+        kMouseSensitivity,
+        kMouseCamera,
+        kInvertX,
+        kInvertY,
+        kGrab,
+        kAutosave,
+        kPauseUnfocused,
 #endif
     };
 
@@ -277,10 +306,26 @@ namespace
     const Item kSoundItems[] = {
         {kVolume, "Volume", "Volume of the game's sound and music."},
     };
+#if defined(PS2X_DESKTOP_VIDEO) && !defined(__ANDROID__)
+#define HOSTMENU_DESKTOP 1
+    const Item kControlsItems[] = {
+        {kMouseSensitivity, "Mouse sensitivity", "How far the camera turns when you move the mouse."},
+        {kInvertX, "Invert mouse horizontally", "Swaps left and right."},
+        {kInvertY, "Invert mouse vertically", "Swaps up and down."},
+        {kMouseCamera, "Mouse camera", "Turns the camera with the mouse. R puts the camera behind Wander."},
+        {kGrab, "Grab",
+         "Hold: Wander lets go when you release the button. Press once: he holds on until you press it again. Works on the mouse and on a controller."},
+    };
+#endif
     const Item kSystemItems[] = {
 #ifdef PS2X_DESKTOP_VIDEO
         {kMultiplayer, "Multiplayer",
          "The LAN session. Host or join from Multiplayer in the game's title menu; confirm twice here to leave."},
+#endif
+#ifdef HOSTMENU_DESKTOP
+        {kAutosave, "Autosave",
+         "Saves your position after this much play and when you close the game. Load it in the States tab. It keeps the last two."},
+        {kPauseUnfocused, "Pause in background", "Pauses the game when you switch to another window."},
 #endif
         {kLanguage, "Language", "Language of this menu. Automatic follows the system language."},
         {kQuit, "Return to launcher", "Closes the game. Unsaved progress is lost."},
@@ -292,22 +337,31 @@ namespace
     // (the same list as the Mac's F10 panel), each with a last "Defaults" row:
     // Quality the preset, resolution, filtering...; Debug what to draw at
     // all, the layers; Renderer the rest.
-    constexpr int kQualityTab = 1, kRendererTab = 2, kDebugTab = 3, kStatesTab = 6;
+    constexpr int kQualityTab = 1, kRendererTab = 2, kDebugTab = 3;
+#ifdef HOSTMENU_DESKTOP
+    constexpr int kStatesTab = 7;
+#else
+    constexpr int kStatesTab = 6;
+#endif
+    constexpr int kTabCount = kStatesTab + 2;
     const Tab kTabs[] = {
         {"Video", kVideoItems, static_cast<int>(sizeof(kVideoItems) / sizeof(kVideoItems[0]))},
         {"Quality", nullptr, -1},
         {"Renderer", nullptr, -1},
         {"Debug", nullptr, -1},
         {"Sound", kSoundItems, 1},
+#ifdef HOSTMENU_DESKTOP
+        {"Controls", kControlsItems, 5},
+#endif
+        // The campaign language comes last, shown only when it can change.
 #ifdef PS2X_DESKTOP_VIDEO
-        {"System", kSystemItems, 3}, // Multiplayer, Language, Return to launcher
+        {"System", kSystemItems, static_cast<int>(sizeof(kSystemItems) / sizeof(kSystemItems[0])) - 1},
 #else
         {"System", kSystemItems, 2},
 #endif
         {"States", nullptr, -1},
         {"About", nullptr, 0},
     };
-    constexpr int kTabCount = 8;
     int g_tabNow = 0; // the tab the renderer helpers below list
 
     // The list's items of a tuning tab.
@@ -519,6 +573,21 @@ namespace
         case kCampaignLanguage: return T(kCampaignLanguages[g_campaignPreference]);
 #endif
         case kQuit: return g_quitArmed ? T("Confirm again to return") : "";
+#ifdef HOSTMENU_DESKTOP
+        case kMouseSensitivity:
+        {
+            char text[16];
+            std::snprintf(text, sizeof(text), "%.1f", desktop_input::options().sensitivity);
+            return text;
+        }
+        case kMouseCamera: return T(desktop_input::options().mouseCamera ? "On" : "Off");
+        case kInvertX: return T(desktop_input::options().invertX ? "On" : "Off");
+        case kInvertY: return T(desktop_input::options().invertY ? "On" : "Off");
+        case kGrab: return T(desktop_input::options().grabToggle ? "Press once" : "Hold the button");
+        case kAutosave:
+            return g_settings.autosaveMinutes == 0 ? T("Off") : std::to_string(g_settings.autosaveMinutes) + " min";
+        case kPauseUnfocused: return T(g_settings.pauseUnfocused ? "On" : "Off");
+#endif
 #ifdef PS2X_DESKTOP_VIDEO
         case kMultiplayer:
         {
@@ -559,6 +628,9 @@ namespace
                      g_settings.windowResolution.load(), g_settings.upscaleFsr ? 1 : 0);
         std::fprintf(f, "frame_generation=%d\n", g_settings.frameGeneration ? 1 : 0);
         std::fprintf(f, "campaign_language=%d\n", g_campaignPreference);
+#endif
+#ifdef HOSTMENU_DESKTOP
+        std::fprintf(f, "autosave=%d\npause_unfocused=%d\n", g_settings.autosaveMinutes.load(), g_settings.pauseUnfocused ? 1 : 0);
 #endif
         const native_renderer::Tuning &t = native_renderer::tuning();
         for (const native_renderer::TuningItem &item : native_renderer::tuningItems())
@@ -610,6 +682,32 @@ namespace
             g_settings.screenMode = (g_settings.screenMode + modeCount + dir) % modeCount;
             break;
         }
+#ifdef HOSTMENU_DESKTOP
+        case kMouseSensitivity:
+        case kMouseCamera:
+        case kInvertX:
+        case kInvertY:
+        case kGrab:
+        {
+            auto options = desktop_input::options();
+            if (id == kMouseSensitivity) options.sensitivity = std::round((options.sensitivity + 0.1f * dir) * 10.0f) / 10.0f;
+            else if (id == kMouseCamera) options.mouseCamera = !options.mouseCamera;
+            else if (id == kInvertX) options.invertX = !options.invertX;
+            else if (id == kInvertY) options.invertY = !options.invertY;
+            else options.grabToggle = !options.grabToggle;
+            desktop_input::setOptions(options);
+            return;
+        }
+        case kAutosave:
+        {
+            constexpr int minutes[] = {0, 2, 5, 10, 15};
+            constexpr int count = static_cast<int>(std::size(minutes));
+            const int now = static_cast<int>(std::find(minutes, minutes + count, g_settings.autosaveMinutes.load()) - minutes);
+            g_settings.autosaveMinutes = minutes[(now + count + dir) % count];
+            break;
+        }
+        case kPauseUnfocused: g_settings.pauseUnfocused = !g_settings.pauseUnfocused; break;
+#endif
         case kVolume: g_settings.volume = std::clamp(g_settings.volume + dir, 0, 10); break;
         case kLanguage: g_settings.language = (g_settings.language + 3 + dir) % 3; break;
 #ifdef PS2X_DESKTOP_VIDEO
@@ -916,7 +1014,9 @@ namespace
             const int y = listY + slot * rowH;
             if (g_item / 3 == slot)
                 DrawRectangle(boxX + pad / 2, y, boxW - pad, rowH - 1, Color{255, 255, 255, 16});
-            const std::string name = slot == 0 ? T("Quick state") : std::string("Slot ") + std::to_string(slot);
+            const std::string name = slot == 0 ? T("Quick state") : slot >= savestates::FirstAutoSlot ?
+                T("Autosave") + std::string(" ") + std::to_string(slot - savestates::FirstAutoSlot + 1) :
+                std::string("Slot ") + std::to_string(slot);
             DrawText(name.c_str(), boxX + pad, y + 2, labelSize, g_item / 3 == slot ? text : dim);
             std::string metadata = T("Empty");
             if (slots[slot].exists)
@@ -947,7 +1047,7 @@ namespace
             }
         }
         DrawRectangle(boxX + pad, statusY - size / 3, boxW - 2 * pad, 1, Color{70, 80, 90, 255});
-        const std::string status = g_stateMessage.empty() ? savestates::status() : g_stateMessage;
+        const std::string status = g_stateMessage.empty() ? stateStatus() : g_stateMessage;
         const char *idle = portuguese() ? "F5: salvar rápido   F8: carregar rápido" : "F5: quick save   F8: quick load";
         int statusSize = small;
         const char *message = status.empty() ? idle : status.c_str();
@@ -993,6 +1093,31 @@ namespace
 }
 
 Settings &settings() { return g_settings; }
+
+std::string stateStatus()
+{
+    const std::string status = savestates::status();
+    if (portuguese())
+        return status;
+    // The runtime writes these in Portuguese; a reason after the colon stays as it is.
+    static const std::pair<const char *, const char *> texts[] = {
+        {"Salvando estado…", "Saving state…"}, {"Carregando estado…", "Loading state…"}, {"Removendo estado…", "Deleting state…"},
+        {"Estado rápido salvo — F8 carrega.", "Quick state saved. F8 loads it."}, {"Estado rápido salvo.", "Quick state saved."},
+        {"Jogo salvo automaticamente.", "Game autosaved."}, {"Estado salvo no slot ", "State saved in slot "},
+        {"Estado rápido carregado.", "Quick state loaded."}, {"Salvamento automático carregado.", "Autosave loaded."},
+        {"Estado carregado do slot ", "State loaded from slot "}, {"Estado removido.", "State deleted."},
+        {"Este slot já está vazio.", "This slot is already empty."}, {"Não foi possível remover o estado.", "The state could not be deleted."},
+        {"Não foi possível salvar: ", "Could not save: "}, {"Não foi possível carregar: ", "Could not load: "},
+        {"Aguarde um ponto seguro para carregar: ", "Try loading again in a moment: "},
+        {"Estado não carregado; a partida atual foi preservada: ", "State not loaded. Your current game is unchanged: "},
+        {"Falha ao restaurar o estado; o jogo foi encerrado para preservar os dados.", "Loading the state failed. The game closed to protect your data."},
+        {"Falha na operação de estado: ", "Save state error: "},
+    };
+    for (const auto &[pt, en] : texts)
+        if (status.starts_with(pt))
+            return en + status.substr(std::strlen(pt));
+    return status;
+}
 void saveSettings() { save(); }
 
 #ifdef PS2X_DESKTOP_VIDEO
@@ -1033,6 +1158,10 @@ void load()
         else if (!std::strcmp(key, "upscale_fsr")) g_settings.upscaleFsr = value != 0;
         else if (!std::strcmp(key, "frame_generation")) g_settings.frameGeneration = value != 0;
         else if (!std::strcmp(key, "campaign_language")) g_campaignPreference = std::clamp(value, 0, CampaignPreferenceCount - 1);
+#endif
+#ifdef HOSTMENU_DESKTOP
+        else if (!std::strcmp(key, "autosave")) g_settings.autosaveMinutes = std::clamp(value, 0, 60);
+        else if (!std::strcmp(key, "pause_unfocused")) g_settings.pauseUnfocused = value != 0;
 #endif
         else if (!std::strcmp(key, "volume")) g_settings.volume = std::clamp(value, 0, 10);
         else if (!std::strcmp(key, "language")) g_settings.language = std::clamp(value, 0, 2);
@@ -1103,6 +1232,9 @@ bool isOpen()
 #endif
     return g_open;
 }
+#ifdef HOSTMENU_DESKTOP
+bool pausesGame() { return g_quitConfirm || (g_open && !isTuningTab(g_tab)); }
+#endif
 bool quitRequested() { return g_quit; }
 bool inputBlocked() { return isOpen() || g_holdBlock; }
 

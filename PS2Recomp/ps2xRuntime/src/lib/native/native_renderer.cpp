@@ -63,6 +63,8 @@ namespace native_renderer
         // The Mac: High (render scale 3); the Vita: Medium (the PS2's 512 x 448).
 #if defined(__APPLE__)
         applyPreset(d, kPresetHigh);
+#elif defined(PS2X_DESKTOP_VIDEO) && !defined(__ANDROID__)
+        applyPreset(d, kPresetBalanced);
 #else
         applyPreset(d, kPresetMedium);
 #endif
@@ -334,9 +336,9 @@ namespace native_renderer
         std::vector<TuningItem> v = {
             {"quality_preset", "Graphics preset", "Predefinição gráfica",
 #ifdef PS2X_DESKTOP_VIDEO
-             "Original: PS2 render resolution. Balanced: 1.5x, FXAA and 4x anisotropic filtering. Enhanced: 2.5x, 8x filtering, finer models "
+             "Original: PS2 render resolution. Balanced: 2x and 4x anisotropic filtering. Enhanced: 2.5x, 8x filtering, finer models "
              "and sharper water. Ultra: 4x, 16x filtering, finest models and the largest water buffers.",
-             "Original: resolução interna do PS2. Equilibrado: 1,5x, FXAA e filtro anisotrópico 4x. Aprimorado: 2,5x, filtro 8x, modelos "
+             "Original: resolução interna do PS2. Equilibrado: 2x e filtro anisotrópico 4x. Aprimorado: 2,5x, filtro 8x, modelos "
              "mais detalhados e água mais definida. Ultra: 4x, filtro 16x, detalhe máximo e os maiores buffers de água.",
 #else
              "Sets resolution, anti-aliasing, texture filtering, model detail and effect detail at once. Low: half resolution (faster). "
@@ -348,15 +350,15 @@ namespace native_renderer
 #endif
              nullptr, &Tuning::preset, 0.0f, static_cast<float>(kLastPreset), 1.0f, "SOTC_PRESET"},
             {"render_scale", "Resolution", "Resolução",
-             "The picture is drawn at 512 x 448 times this: 0.5 is faster, 1 is the PS2's, 2 to 8 are sharper. "
-             "Past what the GPU allows, the largest scale it can draw is used.",
-             "A imagem é desenhada em 512 x 448 vezes este valor: 0,5 é mais rápido, 1 é a do PS2, 2 a 8 ficam mais nítidas. "
-             "Acima do que a GPU permite, vale a maior escala que ela consegue desenhar.",
+             "Multiplies the PS2 resolution (512 x 448). 1 matches the PS2, 2 to 8 look sharper, 0.5 runs faster. "
+             "If your GPU cannot draw the scale you pick, the game uses the largest one it can.",
+             "Multiplica a resolução do PS2 (512 x 448). 1 é igual ao PS2, 2 a 8 deixam mais nítido, 0,5 roda mais rápido. "
+             "Se a sua GPU não desenhar a escala escolhida, o jogo usa a maior que ela consegue.",
              nullptr, &Tuning::renderScale, 0.5f, kMaxRenderScale, 0.5f, "SOTC_RENDER_SCALE"},
 #ifdef PS2X_DESKTOP_VIDEO
             {"fxaa", "Anti-aliasing (FXAA)", "Anti-aliasing (FXAA)",
-             "Smooths edges in the final picture. Use a higher internal resolution to retain more texture detail.",
-             "Suaviza os contornos na imagem final. Uma resolução interna mais alta preserva mais detalhes das texturas.",
+             "Smooths jagged edges and softens textures a little. A higher resolution keeps textures sharper.",
+             "Suaviza serrilhados e amacia um pouco as texturas. Uma resolução maior mantém as texturas mais nítidas.",
              &Tuning::fxaa, nullptr, 0, 1, 1, "SOTC_FXAA"},
 #endif
             {"msaa", "Anti-aliasing (MSAA)", "Anti-aliasing (MSAA)",
@@ -372,10 +374,10 @@ namespace native_renderer
              "Anisotrópico 2x-16x (Metal e OpenGL; no Vita vale trilinear): a GPU escolhe o nível pela área de cada pixel, então chão distante e encostas ficam nítidos em resolução alta.",
              nullptr, &Tuning::textureFilter, 0.0f, 6.0f, 1.0f, "SOTC_TEXTURE_FILTER"},
             {"model_detail", "Model detail", "Detalhe dos modelos",
-             "Which of a model's detail levels is drawn. Game's choice: the one the game picks by distance (the PS2's). Finer: one level more detailed. "
-             "Finest: the most detailed level available that keeps both scenery passes. Can increase GPU load.",
-             "Qual nível de detalhe de cada modelo é desenhado. Escolha do jogo: o que o jogo escolhe pela distância (o do PS2). Mais fino: um nível mais detalhado. "
-             "Máximo: o nível mais detalhado disponível que preserva as passagens do cenário. Pode aumentar o custo na GPU.",
+             "Sets how detailed distant models look. Game's choice: same as the PS2. Finer: one level up. "
+             "Finest: the best level available. Higher levels use more GPU.",
+             "Define o detalhe dos modelos distantes. Escolha do jogo: igual ao PS2. Mais fino: um nível acima. "
+             "Máximo: o melhor nível disponível. Níveis mais altos usam mais GPU.",
              nullptr, &Tuning::modelDetail, 0.0f, 2.0f, 1.0f, "SOTC_MODEL_DETAIL"},
 #ifdef PS2X_DESKTOP_VIDEO
             {"water_detail", "Water effect detail", "Detalhe da água",
@@ -394,8 +396,8 @@ namespace native_renderer
             {"bloom", "Bloom", "Bloom", "The glow around bright light and sky.", "O brilho em volta da luz forte e do céu.",
              &Tuning::bloom, nullptr, 0, 1, 1, "SOTC_BLOOM_SCALE"},
             {"bloom_strength", "Bloom strength", "Força do bloom",
-             "Times the game's own strength, which it keeps raising and lowering by scene and camera.",
-             "Vezes a força do próprio jogo, que ele aumenta e diminui conforme a cena e a câmera.",
+             "Multiplies the glow. The game still raises and lowers it from scene to scene.",
+             "Multiplica o brilho. O jogo continua a aumentar e diminuir o brilho de cena para cena.",
              nullptr, &Tuning::bloomStrength, 0.0f, 2.0f, 0.02f, "SOTC_BLOOM_SCALE"},
             {"bloom_rounds", "Bloom blur", "Borrão do bloom", "Blur rounds: more spreads the glow wider. OpenGL / Vita only: Metal draws the PS2's own bloom chain, whose sizes are fixed (this applies there only with SOTC_BLOOM_OLD=1).",
              "Rodadas de borrão: mais espalha o brilho. Só OpenGL / Vita: o Metal desenha a própria cadeia de bloom do PS2, de tamanhos fixos (aqui só vale com SOTC_BLOOM_OLD=1).", nullptr, &Tuning::bloomRounds, 1.0f, 6.0f, 1.0f, "SOTC_BLOOM_ROUNDS"},
@@ -407,8 +409,8 @@ namespace native_renderer
             {"fog_amount", "Fog amount", "Quantidade de névoa", "Times the game's fog: 1 is the game's own.",
              "Vezes a névoa do jogo: 1 é a do próprio jogo.", nullptr, &Tuning::vertexFogAmount, 0.0f, 2.0f, 0.05f, "SOTC_FOG_AMOUNT"},
             {"smooth_fog", "Smooth fog", "Névoa suave",
-             "The distance fog worked out for each pixel. Off: spread from the corners like the PS2, with creases on large walls and ceilings.",
-             "A névoa por distância calculada em cada pixel. Desligada: espalhada a partir dos cantos como no PS2, com vincos em paredes e tetos grandes.",
+             "Calculates distance fog for each pixel. Off: PS2 fog, which shows creases on large walls and ceilings.",
+             "Calcula a névoa em cada pixel. Desligada: névoa do PS2, que mostra vincos em paredes e tetos grandes.",
              &Tuning::smoothFog, nullptr, 0, 1, 1, "SOTC_SMOOTH_FOG"},
             {"zfog", "Depth fog", "Névoa de profundidade", "Far scenery fades into the sky.", "O cenário distante some no céu.",
              &Tuning::zFog, nullptr, 0, 1, 1, "SOTC_NATIVE_ZFOG"},
@@ -429,8 +431,8 @@ namespace native_renderer
             {"refraction", "Water refraction", "Refração da água", "The scene seen through water.", "O cenário visto através da água.",
              &Tuning::refraction, nullptr, 0, 1, 1, "SOTC_NATIVE_NOREFRACT"},
             {"cap30", "Cap at 30 fps", "Limitar a 30 fps",
-             "The picture changes at most every other screen refresh: steady 30 fps instead of a mix of 30 and 60 (or 20 and 30).",
-             "A imagem muda no máximo a cada duas atualizações da tela: 30 fps estáveis em vez de uma mistura de 30 e 60 (ou 20 e 30).",
+             "Holds the picture at 30 FPS. Use it if your FPS jumps between 30 and 60.",
+             "Mantém a imagem em 30 FPS. Use se o seu FPS oscila entre 30 e 60.",
              &Tuning::frameCap30, nullptr, 0, 1, 1, "SOTC_CAP30"},
         };
         auto debugToggle = [&](const char *key, const char *label, const char *labelPt, const char *help, const char *helpPt, bool Tuning::*flag,
@@ -572,7 +574,11 @@ namespace native_renderer
             {4.0f, 2.0f, 6.0f, 2.0f, kLastPreset == kPresetCustom ? 1.0f : 0.0f}, // Legacy Ultra
 #ifdef PS2X_DESKTOP_VIDEO
             {}, // The Custom ID is persisted in existing settings.
+#if defined(__ANDROID__)
             {1.5f, 0.0f, 4.0f, 0.0f, 0.0f, true}, // Balanced
+#else
+            {2.0f, 0.0f, 4.0f, 0.0f, 0.0f}, // Balanced: the desktop default
+#endif
             {2.5f, 0.0f, 5.0f, 1.0f, 1.0f, true}, // Enhanced
             {4.0f, 0.0f, 6.0f, 2.0f, 2.0f, true}, // Desktop Ultra
 #endif

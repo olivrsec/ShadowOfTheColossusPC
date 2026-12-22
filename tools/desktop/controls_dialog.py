@@ -72,7 +72,8 @@ class ControlsDialog(Gtk.Dialog):
         self.mouse = Gtk.CheckButton(label=tr("Mover a câmera com o mouse"))
         self.invert_x = Gtk.CheckButton(label=tr("Inverter mouse na horizontal"))
         self.invert_y = Gtk.CheckButton(label=tr("Inverter mouse na vertical"))
-        for widget in (self.mouse, self.invert_x, self.invert_y):
+        self.grab_toggle = Gtk.CheckButton(label=tr("Agarrar com um aperto, sem segurar o botão"))
+        for widget in (self.mouse, self.invert_x, self.invert_y, self.grab_toggle):
             options_box.pack_start(widget, False, False, 0)
         row = Gtk.Box(spacing=12)
         row.pack_start(Gtk.Label(label=tr("Sensibilidade do mouse"), xalign=0), True, True, 0)
@@ -159,6 +160,7 @@ class ControlsDialog(Gtk.Dialog):
         self.mouse.set_active(bool(self.values["mouse_camera"]))
         self.invert_x.set_active(bool(self.values["invert_x"]))
         self.invert_y.set_active(bool(self.values["invert_y"]))
+        self.grab_toggle.set_active(bool(self.values["grab_toggle"]))
         self.sensitivity.set_value(self.values["sensitivity"])
         self.refresh_preview()
 
@@ -213,6 +215,7 @@ class ControlsDialog(Gtk.Dialog):
             self.values.update(mouse_camera=int(self.mouse.get_active()),
                                invert_x=int(self.invert_x.get_active()),
                                invert_y=int(self.invert_y.get_active()),
+                               grab_toggle=int(self.grab_toggle.get_active()),
                                sensitivity=self.sensitivity.get_value())
             try:
                 self.profile.save(self.values)
