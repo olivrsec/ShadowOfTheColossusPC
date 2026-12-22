@@ -27,7 +27,7 @@ namespace sotc_mouse_camera
     inline constexpr uint32_t kResetOrLook = 0x1u | 0x4u; // L2, L1
     // Nonzero for the game's free camera test, too small to turn the view.
     inline constexpr float kRest = 1e-5f;
-    inline constexpr float kRadiansPerPixel = 0.1f * 3.14159265f / 180.0f;
+    inline constexpr float kRadiansPerPixel = 0.05f * 3.14159265f / 180.0f; // at sensitivity 1
 
     inline PS2Runtime::RecompiledFunction originalStick = nullptr, originalYaw = nullptr, originalPitch = nullptr;
     inline bool held = false;
