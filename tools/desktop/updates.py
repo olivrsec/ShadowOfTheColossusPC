@@ -28,7 +28,7 @@ from desktop_services import host_environment
 from model import PORTABLE_DATA_NAME, PORTABLE_MARKER_NAME
 
 NAME = "ShadowOfTheColossusPC"
-REPOSITORY = f"GenissonEmilio/{NAME}"
+REPOSITORY = f"olivrsec/{NAME}"
 RELEASES = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=20"
 RELEASE_BY_TAG = f"https://api.github.com/repos/{REPOSITORY}/releases/tags/"
 MANIFEST = f"https://github.com/{REPOSITORY}/releases/latest/download/update-manifest.json"
