@@ -3,6 +3,7 @@ import concurrent.futures
 from contextlib import nullcontext
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -67,6 +68,16 @@ class PreparePipelineTests(unittest.TestCase):
         self.assertEqual(sum("c++-header" in command for command in self.commands), 1)
         self.assertEqual(["-include" in command for command in self.commands if "-c" in command],
                          [True, False, True])
+
+    def test_keeps_the_current_and_the_newest_older_build(self):
+        builds = self.pipeline.data / "builds"
+        for age, name in enumerate(("a" * 24, "b" * 24, "c" * 24, "notes")):
+            (builds / name).mkdir(parents=True)
+            os.utime(builds / name, (1000 - age, 1000 - age))
+        self.pipeline.build_id = "c" * 24
+        self.pipeline.prune_builds()
+        self.assertEqual({path.name for path in builds.iterdir()} & {"a" * 24, "b" * 24, "c" * 24, "notes"},
+                         {"a" * 24, "c" * 24, "notes"})
 
     def test_failure_retries_without_header_and_keeps_result(self):
         boot = self.stage("boot")

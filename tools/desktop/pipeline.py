@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import stat
 import struct
 import subprocess
@@ -1054,7 +1055,16 @@ class Pipeline:
             finally:
                 pending.unlink(missing_ok=True)
             self.log_timing("total", started)
+            self.prune_builds()
             return final
+
+    def prune_builds(self):
+        """Keep one older build for a launcher rollback; each takes about 500 MB."""
+        others = sorted((path for path in (self.data / "builds").iterdir()
+                         if re.fullmatch(r"[0-9a-f]{24}", path.name) and path.name != self.build_id),
+                        key=lambda path: path.stat().st_mtime)
+        for build in others[:-1]:
+            shutil.rmtree(build, ignore_errors=True)
 
     def generate_boot(self, disc, *, fresh):
         self.report_stage(1, tr("Lendo os arquivos do disco…"))

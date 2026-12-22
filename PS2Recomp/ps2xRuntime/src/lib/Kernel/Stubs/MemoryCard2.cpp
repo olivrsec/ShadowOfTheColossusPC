@@ -123,8 +123,10 @@ namespace ps2_stubs
                 std::ofstream blank(card.path, std::ios::binary);
                 const std::vector<uint8_t> erased(kCardBytes, 0xFF);
                 blank.write(reinterpret_cast<const char *>(erased.data()), erased.size());
+                blank.close();
                 if (!blank)
                 {
+                    std::filesystem::remove(card.path, ec); // a partial card would be used next time
                     std::cerr << "[mc2] cannot create " << card.path << std::endl;
                     return nullptr;
                 }

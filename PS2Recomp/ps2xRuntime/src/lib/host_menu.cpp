@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -545,7 +546,9 @@ namespace
 
     void save()
     {
-        FILE *f = std::fopen(kSettingsPath, "w");
+        // A full disk or a crash while writing must not lose the current settings.
+        const std::string pending = std::string(kSettingsPath) + ".tmp";
+        FILE *f = std::fopen(pending.c_str(), "w");
         if (!f)
             return;
         std::fprintf(f, "exact_alpha=%d\nshow_fps=%d\nscreen=%d\nfullscreen=%d\nvolume=%d\nlanguage=%d\n", g_settings.exactAlpha ? 1 : 0,
@@ -569,7 +572,12 @@ namespace
                 value = static_cast<double>(t.*item.number);
             std::fprintf(f, "%s=%g\n", item.key, value);
         }
-        std::fclose(f);
+        const bool failed = std::ferror(f) != 0;
+        std::error_code ec;
+        if (std::fclose(f) != 0 || failed)
+            std::filesystem::remove(pending, ec);
+        else
+            std::filesystem::rename(pending, kSettingsPath, ec);
     }
 
     // Changes an item by +1/-1 (Cross and right = +1).

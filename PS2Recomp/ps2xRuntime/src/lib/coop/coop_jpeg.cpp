@@ -15,6 +15,7 @@
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
+#define STBI_MAX_DIMENSIONS 4096 // checked before the picture is allocated
 #define STBI_NO_STDIO
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
@@ -67,11 +68,6 @@ namespace coop::jpeg
         stbi_uc *pixels = stbi_load_from_memory(data, static_cast<int>(size), &w, &h, &channels, 4);
         if (!pixels)
             return false;
-        if (w <= 0 || h <= 0 || w > 4096 || h > 4096)
-        {
-            stbi_image_free(pixels);
-            return false;
-        }
         rgba.assign(pixels, pixels + static_cast<size_t>(w) * h * 4u);
         stbi_image_free(pixels);
         width = w;

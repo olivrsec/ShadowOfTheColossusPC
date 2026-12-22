@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 from dataclasses import dataclass
+import glob
 import hashlib
 from http.client import IncompleteRead
 import json
@@ -502,3 +503,8 @@ def confirm_startup(program):
                 and marker.parent.name.startswith(".sotc-update-")):
             with marker.open("x", encoding="ascii") as stream:
                 stream.write("ready\n")
+            # Each version kept for a manual rollback takes several hundred MB.
+            backups = sorted(program.parent.glob(f".{glob.escape(program.name)}.previous-*"),
+                             key=lambda path: path.stat().st_mtime)
+            for backup in backups[:-1]:
+                shutil.rmtree(backup, ignore_errors=True)

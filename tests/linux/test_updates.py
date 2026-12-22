@@ -444,6 +444,22 @@ class PortableUpdateTests(unittest.TestCase):
         self.assertFalse((backup / PORTABLE_MARKER_NAME).exists())
         self.assertNotEqual((self.program / self.launcher).read_bytes(), b"old launcher")
 
+    def test_started_update_keeps_only_the_newest_previous_version(self):
+        for age, version in enumerate(("1.0.2", "1.0.1", "1.0.0")):
+            backup = self.root / f".installed.previous-{version}-x"
+            backup.mkdir()
+            os.utime(backup, (1000 - age, 1000 - age))
+        ready = self.root / ".sotc-update-x" / updates.STARTUP_MARKER
+        ready.parent.mkdir()
+        with patch.dict(os.environ, {"SOTC_UPDATE_READY": str(ready)}):
+            updates.confirm_startup(self.program)
+        self.assertTrue(ready.is_file())
+        self.assertEqual([path.name for path in self.root.glob(".installed.previous-*")],
+                         [".installed.previous-1.0.2-x"])
+        ready.unlink()
+        ready.parent.rmdir()
+        self.check_profile()
+
     def test_rollback_preserves_portable_profile_even_if_the_marker_is_disabled(self):
         self.marker.unlink()
         stage = self.stage(f'printf recovery > "$(dirname "$0")/{PORTABLE_DATA_NAME}/startup-write"\nexit 20\n')
