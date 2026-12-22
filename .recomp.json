@@ -24,7 +24,11 @@
   ],
   "maintainers": [
     {
-      "name": "GenissonEmilio",
+      "name": "olivrsec",
+      "link": "https://github.com/olivrsec"
+    },
+    {
+      "name": "GenissonEmilio (original port)",
       "link": "https://github.com/GenissonEmilio"
     },
     {

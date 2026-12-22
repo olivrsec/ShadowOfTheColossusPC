@@ -115,7 +115,7 @@ void complete(const std::string &value, bool saved)
     std::lock_guard<std::mutex> lock(mutex);
     if (saved) unsavedPlay = {};
     else if (pending == Action::Save) autosaveRetryAt = Clock::now() + std::chrono::seconds(15);
-    // A moment that cannot be saved is normal for an autosave: it tries again.
+    // Videos and loads block saving. An autosave retries without a message.
     message = !saved && pending == Action::Save && selected >= FirstAutoSlot ? "" : value;
     working = false;
     std::fprintf(stderr,"[state] %s\n",value.c_str());

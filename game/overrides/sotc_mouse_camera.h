@@ -7,12 +7,11 @@
 #include "sotc_bow_aim.h"
 #include <cstring>
 
-// Mouse look for the USA edition. As a right stick the mouse barely worked: the
-// game ignores all but strong pushes, and it leaves its free camera, turning
-// back to the automatic one, as soon as the stick reads exactly zero. Here the
-// mouse turns the free camera by an angle, and the camera stays where it was
-// left until the reset or look button, the bow, a controller's stick, or a scene
-// takes it. With the bow drawn the mouse moves the sight and the game frames it.
+// Mouse look for the USA edition. The game ignores weak pushes of the right stick
+// and leaves its free camera when the stick reads zero, so a mouse cannot act as
+// a stick. This code adds the mouse's angle to the free camera and holds it until
+// the player resets, looks, draws the bow or uses a controller, or a scene starts.
+// With the bow drawn, the mouse moves the sight and the game frames it.
 namespace sotc_mouse_camera
 {
     inline constexpr uint32_t kRightStick = 0x01343010u; // GAMEUTIL_get_1p_right_analog_input

@@ -140,8 +140,8 @@ namespace
             {"Quit game?", "Sair do jogo?"},
             {"Quit game", "Sair do jogo"},
             {"Multiplayer", "Multijogador"},
-            {"The LAN session. Host or join from Multiplayer in the game's title menu; confirm twice here to leave.",
-             "A sessão na rede local. Hospede ou entre pelo Multiplayer no menu do título do jogo; confirme duas vezes aqui para sair."},
+            {"Shows your LAN session. Host or join from Multiplayer on the title menu. Confirm twice here to leave.",
+             "Mostra a sua sessão na rede local. Hospede ou entre pelo Multiplayer no menu do título. Confirme duas vezes aqui para sair."},
             {"Confirm again to leave", "Confirme de novo para sair"},
             {"Hosting", "Hospedando"},
             {"Joined", "Conectado a"},
@@ -320,7 +320,7 @@ namespace
     const Item kSystemItems[] = {
 #ifdef PS2X_DESKTOP_VIDEO
         {kMultiplayer, "Multiplayer",
-         "The LAN session. Host or join from Multiplayer in the game's title menu; confirm twice here to leave."},
+         "Shows your LAN session. Host or join from Multiplayer on the title menu. Confirm twice here to leave."},
 #endif
 #ifdef HOSTMENU_DESKTOP
         {kAutosave, "Autosave",

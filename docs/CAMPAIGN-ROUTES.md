@@ -28,7 +28,7 @@ confirme nele a resposta dos controles, a colisão e os efeitos em movimento.
 4. Salvar pelo menu original, recarregar o cartão e confirmar o próximo
    colosso. Usar esse cartão ao mudar de build. Estados rápidos dependem
    do mesmo executável, da edição do disco e do cartão correspondente.
-   [Compatibilidade dos estados](../README.md#save-states)
+   [Compatibilidade dos estados](../README.md#saves)
 
 ## Próximas três lutas
 

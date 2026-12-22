@@ -14,7 +14,7 @@ namespace desktop_input
     MouseMotion mouseMotion();
     // While the game camera takes the mouse itself (renewed on every guest camera
     // update), mouse motion stays off the right stick and adds up here in
-    // pixels, scaled by the sensitivity. Taking it empties it.
+    // pixels, scaled by the sensitivity. takeMouseTravel() returns the sum and clears it.
     void claimMouseCamera(bool claim);
     MouseMotion takeMouseTravel();
     // Horizontal camera key bindings before mouse motion and camera transforms.

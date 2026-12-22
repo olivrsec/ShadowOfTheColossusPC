@@ -2076,7 +2076,7 @@ class Launcher:
         page.pack_start(label(tr("SUA ROM"), "eyebrow"),False,False,0)
         page.pack_start(label(tr("Compatível com SCUS-97472 (USA) e SCES-53326 (PAL). A primeira preparação compila seu disco localmente. Os próximos acessos reutilizam o cache da edição."),"muted",wrap=True),False,False,0)
         page.pack_start(label(tr("CRÉDITOS"), "eyebrow"),False,False,0)
-        page.pack_start(label(tr("Genisson Emilio lidera o desenvolvimento e a manutenção deste port para Windows, Linux e Android. Seu trabalho inclui a integração do runtime, melhorias de renderização e desempenho, controles, launcher, validação e distribuição."), "muted", wrap=True), False, False, 0)
+        page.pack_start(label(tr("Genisson Emilio criou o port original e o launcher. olivrsec mantém este fork."), "muted", wrap=True), False, False, 0)
         page.pack_start(label(tr("O port se apoia no trabalho de HenryKun55 e colaboradores no Celosia (GPL-3.0) e de ran-j e colaboradores no PS2Recomp. Tenkaichi3Decomp é uma referência para o PS2. ForbiddenMemoriesPC e CrashBandicootPC são referências para o launcher. Shadow of the Colossus pertence a seus respectivos titulares."), "muted", wrap=True), False, False, 0)
         repository = self.repository_button("secondary")
         repository.set_halign(Gtk.Align.START)

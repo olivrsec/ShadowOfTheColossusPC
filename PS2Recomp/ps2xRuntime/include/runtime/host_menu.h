@@ -64,7 +64,7 @@ namespace hostmenu
     void draw(int screenWidth, int screenHeight);
     bool isOpen();
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
-    // Open on a tab whose changes do not need the game running to be seen.
+    // True on tabs whose changes the player can judge with the game stopped.
     bool pausesGame();
 #endif
     // savestates::status() in the menu's language.
