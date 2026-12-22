@@ -9,6 +9,7 @@
 #include "../../PS2Recomp/ps2xRuntime/src/lib/desktop_input.cpp"
 #include "../../PS2Recomp/ps2xRuntime/src/lib/ps2_pad.cpp"
 #include "../../game/overrides/sotc_bow_aim.h"
+#include "../../game/overrides/sotc_mouse_camera.h"
 #include "../../game/overrides/sotc_button_prompts.h"
 #include "../../game/overrides/sotc_option_input.h"
 
@@ -292,6 +293,46 @@ void testOptionInput()
     neutral();
 }
 
+// The game camera takes the mouse as travel, not as a stick, and keeps its view.
+void testMouseCamera(const char *profile)
+{
+    using namespace fixture;
+    uint8_t data[32]{};
+    std::ofstream(profile).close(); // defaults
+    desktop_input::initialize();
+    neutral(); neutral();
+    delta = {3,-3}; poll(); packet(data);
+    assert(data[4] != 128 && desktop_input::takeMouseTravel().x == 0.0f); // unclaimed: a stick
+    neutral();
+    desktop_input::claimMouseCamera(true);
+    delta = {40,-3}; poll(); poll(); packet(data);
+    assert(data[4] == 128 && data[5] == 128);
+    auto travel = desktop_input::takeMouseTravel(); // every host poll counts, uncapped
+    assert(travel.x == 80.0f && travel.y == -6.0f);
+    assert(desktop_input::takeMouseTravel().x == 0.0f);
+    delta = {5,0}; poll(); menu = true; poll(); // the settings menu drops what is left
+    assert(desktop_input::takeMouseTravel().x == 0.0f);
+    menu = false; neutral(); neutral();
+    desktop_input::claimMouseCamera(false);
+
+    using namespace sotc_mouse_camera;
+    const auto step = [](float stick, float mouse, uint32_t mode, uint32_t buttons = 0, bool aiming = false) {
+        float x = stick, y = 0.0f;
+        apply(x, y, {mouse, 0.0f}, mode, buttons, aiming);
+        return x;
+    };
+    assert(step(0, 0, 1) == 0.0f);               // nothing moved: automatic camera
+    assert(step(0, 1, 1) == kRest && turn.x == 1.0f);
+    assert(step(0, 0, 6) == kRest && turn.x == 0.0f); // the hand stopped: stays free
+    assert(step(0, 0, 6, 1) == 0.0f && step(0, 0, 6) == 0.0f); // reset
+    step(0, 1, 1);
+    assert(step(0.5f, 0, 6) == 0.5f && step(0, 0, 6) == 0.0f); // controller
+    step(0, 1, 1);
+    assert(step(0, 1, 6, 0, true) == 0.0f && turn.x == 0.0f && step(0, 0, 6) == 0.0f); // bow
+    step(0, 1, 1);
+    assert(step(0, 1, 8) == 0.0f && step(0, 0, 1) == 0.0f); // cutscene
+}
+
 int main(int argc, char **argv)
 {
     using namespace fixture;
@@ -439,6 +480,7 @@ int main(int argc, char **argv)
     neutral(); keys[KEY_T] = true; delta = {-8,0}; poll(); packet(data);
     assert(!cursor && data[4] == 1 && data[5] == 128);
     assert(desktop_input::mouseMotion().x == 0.0f && desktop_input::mouseMotion().y == 0.0f);
+    testMouseCamera(argv[1]);
     // Real user configuration replaces defaults for both keyboard and mouse.
     std::ofstream(argv[1]) << "attack=66\ngrab=-4\nstart=89\nsensitivity=2\ninvert_x=1\ninvert_y=1\nmove_up=84\n";
     desktop_input::initialize();

@@ -21,6 +21,9 @@ namespace sotc_bow_aim
     template <const Edition &edition>
     inline PS2Runtime::RecompiledFunction original = nullptr;
 
+    // Set by every bow sight update, counted down by the game camera's.
+    inline int aimingFrames = 0;
+
     template <const Edition &edition>
     void updateSight(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
@@ -32,6 +35,7 @@ namespace sotc_bow_aim
             Ps2FastRead32(rdram, sight) != 0 &&
             Ps2FastRead32(rdram, sight + 8) == edition.bowConfiguration)
         {
+            aimingFrames = 3;
             const auto motion = desktop_input::mouseMotion();
             if (motion.x != 0.0f || motion.y != 0.0f)
             {

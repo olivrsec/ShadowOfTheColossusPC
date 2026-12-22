@@ -74,7 +74,7 @@ namespace {
 #endif
     std::mutex mutex;
     State snapshot;
-    MouseMotion mouseSnapshot;
+    MouseMotion mouseSnapshot, mouseTravel;
     int cameraKeysSnapshot = 0;
     PromptProfile promptSnapshot;
     PromptStyle lastStyle = PromptStyle::PlayStation, pendingPadStyle = PromptStyle::Xbox;
@@ -88,7 +88,8 @@ namespace {
     int wheelQueue = 0, wheelPhase = 0;
     uint16_t wheelBit = 0;
     using Clock = std::chrono::steady_clock;
-    Clock::time_point sampledAt;
+    Clock::time_point sampledAt, cameraClaimedAt;
+    bool cameraClaimed = false;
 
     bool hasFreshSample()
     {
@@ -189,8 +190,13 @@ void poll(bool menuBlocked)
         captured = wantCapture;
     }
 #endif
+    bool claimed;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        claimed = cameraClaimed && Clock::now() - cameraClaimedAt < std::chrono::milliseconds(250);
+    }
     State next;
-    MouseMotion mouse;
+    MouseMotion mouse, travel;
     int cameraKeys = 0, notches = 0;
     bool desktopActivity = false;
     const float wheel = GetMouseWheelMove();
@@ -221,8 +227,12 @@ void poll(bool menuBlocked)
                 const float scale = sensitivity / (std::clamp(GetFrameTime(), 0.001f, 0.1f) * 600.0f);
                 const float mouseX = delta.x * scale * (invertX ? -1 : 1);
                 const float mouseY = delta.y * scale * (invertY ? -1 : 1);
-                if (delta.x != 0) x = mouseX;
-                if (delta.y != 0) y = mouseY;
+                if (claimed)
+                    travel = {delta.x * sensitivity * (invertX ? -1 : 1), delta.y * sensitivity * (invertY ? -1 : 1)};
+                else {
+                    if (delta.x != 0) x = mouseX;
+                    if (delta.y != 0) y = mouseY;
+                }
                 if (!padActivity) {
                     mouse = {std::clamp(mouseX, -1.0f, 1.0f), std::clamp(mouseY, -1.0f, 1.0f)};
                 }
@@ -245,6 +255,9 @@ void poll(bool menuBlocked)
     if (resetPending.load()) return;
     snapshot = next;
     mouseSnapshot = mouse;
+    if (!claimed || !active || waitingRelease) mouseTravel = {};
+    mouseTravel.x += travel.x;
+    mouseTravel.y += travel.y;
     cameraKeysSnapshot = cameraKeys;
     sampledAt = Clock::now();
     if (!active || waitingRelease) wheelQueue = 0;
@@ -273,7 +286,7 @@ void resetAfterStateLoad()
 {
     std::lock_guard<std::mutex> lock(mutex);
     snapshot = {};
-    mouseSnapshot = {};
+    mouseSnapshot = mouseTravel = {};
     cameraKeysSnapshot = 0;
     wheelQueue = wheelPhase = 0;
     sampledAt = Clock::now();
@@ -308,6 +321,21 @@ MouseMotion mouseMotion()
     return hasFreshSample() ? mouseSnapshot : MouseMotion{};
 }
 
+void claimMouseCamera(bool claim)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    cameraClaimed = claim;
+    cameraClaimedAt = Clock::now();
+}
+
+MouseMotion takeMouseTravel()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    const MouseMotion travel = hasFreshSample() ? mouseTravel : MouseMotion{};
+    mouseTravel = {};
+    return travel;
+}
+
 int boundCameraHorizontal()
 {
     std::lock_guard<std::mutex> lock(mutex);
@@ -327,6 +355,8 @@ void poll(bool) {}
 void gamepadActivity(PromptStyle) {}
 State read() { return {}; }
 MouseMotion mouseMotion() { return {}; }
+void claimMouseCamera(bool) {}
+MouseMotion takeMouseTravel() { return {}; }
 int boundCameraHorizontal() { return 0; }
 PromptProfile prompts()
 {
