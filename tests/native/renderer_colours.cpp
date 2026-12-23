@@ -295,6 +295,8 @@ namespace {
         std::vector<Vertex> pillar;
         appendQuad(pillar, pillarLeft, pillarLeft + 2.0f / wide, red, 128);
         native_renderer::uploadMesh(9, pillar.data(), static_cast<uint32_t>(pillar.size()));
+        for (const bool sharp : {false, true}) {
+        native_renderer::tuning().sharpDistance = sharp;
         native_renderer::beginFrame();
         native_renderer::Fog fog;
         fog.enabled = true;
@@ -314,8 +316,13 @@ namespace {
               "wide fog backdrop frame readback");
         // The one-pixel pillar sits outside the two source pixels read by the old center sample.
         const auto redAt = [&](uint32_t x) { return pixels[(side / 2u * wide + x) * 4u]; };
-        check(redAt(pillarX + 1u) >= 50 && redAt(pillarX + 1u) <= 65 && redAt(pillarX - 8u) == 0,
-              "the reduced wide fog backdrop retains thin pillar coverage");
+        if (sharp)
+            check(redAt(pillarX) == 255 && redAt(pillarX + 1u) == 0 && redAt(pillarX - 8u) == 0,
+                  "Sharp distance keeps the pillar one pixel wide");
+        else
+            check(redAt(pillarX + 1u) >= 50 && redAt(pillarX + 1u) <= 65 && redAt(pillarX - 8u) == 0,
+                  "the reduced wide fog backdrop retains thin pillar coverage");
+        }
     }
 }
 int main() {
