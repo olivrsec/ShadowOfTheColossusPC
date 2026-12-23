@@ -133,7 +133,8 @@ namespace {
     uint16_t wheelBit = 0;
     using Clock = std::chrono::steady_clock;
     Clock::time_point sampledAt, cameraClaimedAt;
-    bool cameraClaimed = false;
+    bool cameraClaimed = false, sceneCamera = false;
+    bool claimFresh() { return Clock::now() - cameraClaimedAt < std::chrono::milliseconds(250); }
 
     bool hasFreshSample()
     {
@@ -308,10 +309,11 @@ void poll(bool menuBlocked)
         captured = wantCapture;
     }
 #endif
-    bool claimed;
+    bool claimed, scene;
     {
         std::lock_guard<std::mutex> lock(mutex);
-        claimed = cameraClaimed && Clock::now() - cameraClaimedAt < std::chrono::milliseconds(250);
+        claimed = cameraClaimed && claimFresh();
+        scene = sceneCamera && claimFresh();
     }
     State next;
     MouseMotion mouse, travel;
@@ -361,7 +363,7 @@ void poll(bool menuBlocked)
                 // Subpixel motion and the capture transition leave prompts alone.
                 desktopActivity |= delta.x * delta.x + delta.y * delta.y >= 4.0f;
             }
-            next.rx = axis(cameraStickX(x)); next.ry = axis(y);
+            next.rx = axis(scene ? x : cameraStickX(x)); next.ry = axis(scene ? -y : y);
             if (std::isfinite(wheel)) {
                 // Touchpads report fractions; a notch is one whole unit.
                 wheelAccum = std::clamp(wheelAccum + wheel, -float(kWheelQueue), float(kWheelQueue));
@@ -446,10 +448,11 @@ MouseMotion mouseMotion()
     return hasFreshSample() ? mouseSnapshot : MouseMotion{};
 }
 
-void claimMouseCamera(bool claim)
+void claimMouseCamera(bool claim, bool scene)
 {
     std::lock_guard<std::mutex> lock(mutex);
     cameraClaimed = claim;
+    sceneCamera = scene;
     cameraClaimedAt = Clock::now();
 }
 
@@ -459,6 +462,12 @@ MouseMotion takeMouseTravel()
     const MouseMotion travel = hasFreshSample() ? mouseTravel : MouseMotion{};
     mouseTravel = {};
     return travel;
+}
+
+bool sceneHasCamera()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return sceneCamera && claimFresh();
 }
 
 int boundCameraHorizontal()
@@ -499,8 +508,9 @@ void noteLoadedGrab(bool) {}
 void releaseGrab() {}
 State read() { return {}; }
 MouseMotion mouseMotion() { return {}; }
-void claimMouseCamera(bool) {}
+void claimMouseCamera(bool, bool) {}
 MouseMotion takeMouseTravel() { return {}; }
+bool sceneHasCamera() { return false; }
 int boundCameraHorizontal() { return 0; }
 PromptProfile prompts()
 {

@@ -3413,6 +3413,13 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
         Target &glowTarget = glowLayer;
         Target &shadowTarget = shadowMask;
         const bool fogOn = fog.enabled && fog.width > 0.0f;
+#if !defined(PS2X_NATIVE_VITA)
+        const bool sharp = native_renderer::tuning().sharpDistance && w > 512u;
+        const uint32_t farWidth = sharp ? w : 256u, farHeight = sharp ? h : 256u;
+        if (fogOn && (backgroundSmall.width != farWidth || backgroundSmall.height != farHeight) &&
+            !makeTarget(backgroundSmall, farWidth, farHeight, false))
+            makeTarget(backgroundSmall, 256, 256, false);
+#endif
 #endif
 #if defined(PS2X_NATIVE_VITA)
         constexpr float kMaxFilter = 2.0f;

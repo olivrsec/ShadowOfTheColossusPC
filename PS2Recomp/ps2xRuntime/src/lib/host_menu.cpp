@@ -145,6 +145,9 @@ namespace
             {"Keyboard and mouse", "Teclado e mouse"},
             {"The buttons shown in tutorials and menus. Keyboard and mouse shows your own keys.",
              "Os botões mostrados nos tutoriais e menus. Teclado e mouse mostra as suas teclas."},
+            {"Field of view", "Campo de visão"},
+            {"Shows more around Wander while you play. Cutscenes keep their framing. USA edition.",
+             "Mostra mais ao redor de Wander enquanto você joga. As cenas mantêm o enquadramento. Edição americana."},
             {"Grab", "Agarrar"},
             {"Hold the button", "Segurar o botão"},
             {"Press once", "Apertar uma vez"},
@@ -286,6 +289,7 @@ namespace
         kButtonPrompts,
         kAutosave,
         kPauseUnfocused,
+        kFieldOfView,
         kInfiniteHealth,
         kInfiniteGrip,
         kGoToColossus,
@@ -320,6 +324,9 @@ namespace
          "Fit keeps the original 4:3 view. Widescreen adapts the camera to the display aspect. "
          "Stretch fills the screen. Sharp uses the largest whole multiple of the original size."},
 #ifdef PS2X_DESKTOP_VIDEO
+#if !defined(__ANDROID__)
+        {kFieldOfView, "Field of view", "Shows more around Wander while you play. Cutscenes keep their framing. USA edition."},
+#endif
         {kVSync, "VSync", "Matches the picture to your monitor to reduce tearing."},
         {kFullscreen, "Fullscreen", "Uses the current monitor's resolution in fullscreen. F11 also toggles this."},
         {kWindowResolution, "Window resolution",
@@ -633,6 +640,8 @@ namespace
         case kAutosave:
             return g_settings.autosaveMinutes == 0 ? T("Off") : std::to_string(g_settings.autosaveMinutes) + " min";
         case kPauseUnfocused: return T(g_settings.pauseUnfocused ? "On" : "Off");
+        case kFieldOfView:
+            return g_settings.fieldOfView == 0 ? T("Original") : "+" + std::to_string(g_settings.fieldOfView) + "°";
         case kInfiniteHealth:
         case kInfiniteGrip:
         case kGoToColossus:
@@ -686,7 +695,8 @@ namespace
         std::fprintf(f, "campaign_language=%d\n", g_campaignPreference);
 #endif
 #ifdef HOSTMENU_DESKTOP
-        std::fprintf(f, "autosave=%d\npause_unfocused=%d\n", g_settings.autosaveMinutes.load(), g_settings.pauseUnfocused ? 1 : 0);
+        std::fprintf(f, "autosave=%d\npause_unfocused=%d\nfov=%d\n", g_settings.autosaveMinutes.load(), g_settings.pauseUnfocused ? 1 : 0,
+                     g_settings.fieldOfView.load());
 #endif
         const native_renderer::Tuning &t = native_renderer::tuning();
         for (const native_renderer::TuningItem &item : native_renderer::tuningItems())
@@ -769,6 +779,7 @@ namespace
             break;
         }
         case kPauseUnfocused: g_settings.pauseUnfocused = !g_settings.pauseUnfocused; break;
+        case kFieldOfView: g_settings.fieldOfView = (g_settings.fieldOfView + 35 + 5 * dir) % 35; break;
         case kInfiniteHealth:
         case kInfiniteGrip:
             if (cheats::available)
@@ -1238,6 +1249,7 @@ void load()
 #ifdef HOSTMENU_DESKTOP
         else if (!std::strcmp(key, "autosave")) g_settings.autosaveMinutes = std::clamp(value, 0, 60);
         else if (!std::strcmp(key, "pause_unfocused")) g_settings.pauseUnfocused = value != 0;
+        else if (!std::strcmp(key, "fov")) g_settings.fieldOfView = std::clamp(value, 0, 30) / 5 * 5;
 #endif
         else if (!std::strcmp(key, "volume")) g_settings.volume = std::clamp(value, 0, 10);
         else if (!std::strcmp(key, "language")) g_settings.language = std::clamp(value, 0, 2);

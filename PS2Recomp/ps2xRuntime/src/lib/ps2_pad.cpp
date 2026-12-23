@@ -528,7 +528,8 @@ bool readLocalPad(uint8_t *data)
         shape(lx, ly, deadZones[0]);
         shape(rx, ry, deadZones[1]);
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
-        rx = desktop_input::cameraStickX(rx);
+        if (!desktop_input::sceneHasCamera()) // a cutscene's camera turns with the stick
+            rx = desktop_input::cameraStickX(rx);
 #endif
         auto toByte = [](float v) { return static_cast<uint8_t>(std::clamp(128.0f + v * 127.5f, 0.0f, 255.0f)); };
         data[6] = toByte(lx);

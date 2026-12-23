@@ -30,6 +30,7 @@ namespace hostmenu
         std::atomic<int> screenMode{kScreenWidescreen};
         std::atomic<int> autosaveMinutes{5}; // of play, 0 off
         std::atomic<bool> pauseUnfocused{true};
+        std::atomic<int> fieldOfView{0}; // degrees added to the game's 45
 #else
         std::atomic<int> screenMode{kScreenFit};
 #endif

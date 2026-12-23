@@ -15,8 +15,10 @@ namespace desktop_input
     // While the game camera takes the mouse itself (renewed on every guest camera
     // update), mouse motion stays off the right stick and adds up here in
     // pixels, scaled by the sensitivity. takeMouseTravel() returns the sum and clears it.
-    void claimMouseCamera(bool claim);
+    // `scene`: a cutscene's camera has the stick, and turns the other way.
+    void claimMouseCamera(bool claim, bool scene = false);
     MouseMotion takeMouseTravel();
+    bool sceneHasCamera();
     // Horizontal camera key bindings before mouse motion and camera transforms.
     int boundCameraHorizontal();
 }

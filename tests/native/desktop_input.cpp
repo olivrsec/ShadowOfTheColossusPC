@@ -538,7 +538,13 @@ int main(int argc, char **argv)
         poll(); packet(data);
         assert(data[4] == (sign > 0 ? 0 : 255) && data[5] == 128);
         assert(data[6] == (sign > 0 ? 255 : 0) && data[7] == 128);
+        // In a cutscene the camera turns with the stick, and up is up.
+        desktop_input::claimMouseCamera(false, true);
+        poll(); packet(data); assert(data[4] == (sign > 0 ? 255 : 0));
         physical[0] = {};
+        neutral(); keys[sign > 0 ? KEY_RIGHT : KEY_LEFT] = true; keys[KEY_PAGE_UP] = true; poll(); packet(data);
+        assert(data[4] == (sign > 0 ? 255 : 1) && data[5] == 255);
+        desktop_input::claimMouseCamera(false); keys[KEY_PAGE_UP] = false;
     }
     neutral(); packet(data); assert(data[4] == 128 && data[5] == 128);
     // F1 releases the cursor and blocks attacks; held input cannot leak on close.

@@ -375,7 +375,15 @@ void PS2Runtime::processStateRequest()
             savestates::complete(ec?"Não foi possível remover o estado.":removed?"Estado removido.":"Este slot já está vazio."); return;
         }
         if (action==savestates::Action::Save) {
+            // The last save's buffers: asking for 50 MB again held the game longer
+            // than the copy did.
+            static std::mutex spareMutex;
+            static MachineStateChunks spare;
             MachineStateChunks chunks;
+            {
+                std::lock_guard lock(spareMutex);
+                chunks = std::move(spare);
+            }
             using Clock = std::chrono::steady_clock;
             const auto captureStarted = Clock::now();
             {
@@ -440,7 +448,14 @@ void PS2Runtime::processStateRequest()
                         savestates::complete("Não foi possível salvar: "+error);
                         return;
                     }
+#if defined(__ANDROID__)
                     chunks = {};
+#else
+                    {
+                        std::lock_guard lock(spareMutex);
+                        spare = std::move(chunks);
+                    }
+#endif
                     const auto checksum = savestates::checksum(std::span<const uint8_t>(file).subspan(payloadOffset));
                     std::memcpy(file.data() + checksumOffset, &checksum, sizeof(checksum));
                     if (!atomicStateFile(path,file,error)) {

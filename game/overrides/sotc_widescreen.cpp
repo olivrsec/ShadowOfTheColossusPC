@@ -5,6 +5,7 @@
 #include "runtime/host_menu.h"
 #else
 #include "../../PS2Recomp/ps2xRuntime/src/lib/desktop_widescreen.h"
+#include "sotc_mouse_camera.h"
 #endif
 
 #include <algorithm>
@@ -124,6 +125,28 @@ namespace
         if (ctx->pc == Address)
             refreshProjection(rdram, requestedAspect());
         original<Address>(rdram, ctx, runtime);
+    }
+
+    // The eye's distance to the screen for a view angle in f12, in degrees:
+    // every view and culling matrix comes from it.
+    constexpr uint32_t kScreenDistance = 0x01164858u;
+
+    float widened(float angle, int degrees)
+    {
+        // The same share of the picture at any zoom, set on the game's 45 degrees.
+        constexpr float half = 3.14159265f / 360.0f;
+        const float share = std::tan((45.0f + static_cast<float>(degrees)) * half) / std::tan(45.0f * half);
+        return std::atan(std::tan(angle * half) * share) / half;
+    }
+
+    void screenDistance(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+#if !defined(__ANDROID__)
+        const int degrees = hostmenu::settings().fieldOfView.load(std::memory_order_relaxed);
+        if (ctx->pc == kScreenDistance && degrees > 0 && !sotc_mouse_camera::scene)
+            ctx->f[12] = widened(ctx->f[12], degrees);
+#endif
+        cameraHook<kScreenDistance>(rdram, ctx, runtime);
     }
 
     void setScreenWide(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -439,7 +462,7 @@ namespace
         hook<0x01164500u>(runtime, cameraHook<0x01164500u>); // get_aspect_ratio
         hook<0x011645B0u>(runtime, cameraHook<0x011645B0u>); // create_original_clip_matrix
         hook<0x01164710u>(runtime, cameraHook<0x01164710u>); // update_clip_screen
-        hook<0x01164858u>(runtime, cameraHook<0x01164858u>); // distance to screen
+        hook<kScreenDistance>(runtime, screenDistance);
         hook<0x01164AC0u>(runtime, cameraHook<0x01164AC0u>); // enlarged frustum
         // Wrap the native GS recorder when present so both paths use the
         // same corrected sprite positions.

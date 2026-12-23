@@ -33,10 +33,12 @@ namespace sotc_mouse_camera
 
     inline PS2Runtime::RecompiledFunction originalStick = nullptr, originalYaw = nullptr, originalPitch = nullptr;
     inline bool held = false;
+    inline bool scene = true; // a cutscene has the camera, or nothing does yet
     inline desktop_input::MouseMotion turn;
 
     // Modes the player steers: automatic (1, 2), look (4, 5) and free (6). The
     // others (target change, aiming, cutscenes) take the view and end the hold.
+    inline constexpr uint32_t kSceneMode = 8u;
     inline bool playerMode(uint32_t mode) { return mode == 1 || mode == 2 || (mode >= 4 && mode <= 6); }
 
     inline void apply(float &x, float &y, desktop_input::MouseMotion travel, uint32_t mode, uint32_t buttons, bool aiming)
@@ -66,7 +68,8 @@ namespace sotc_mouse_camera
         std::memcpy(&y, rdram + yAt, 4);
         const uint32_t mode = Ps2FastRead32(rdram, xAt - kStickInCamera + kCameraMode);
         const auto travel = desktop_input::takeMouseTravel();
-        desktop_input::claimMouseCamera(playerMode(mode));
+        scene = mode == kSceneMode;
+        desktop_input::claimMouseCamera(playerMode(mode), scene);
         const bool aiming = sotc_bow_aim::aimingFrames > 0;
         if (aiming)
             --sotc_bow_aim::aimingFrames;

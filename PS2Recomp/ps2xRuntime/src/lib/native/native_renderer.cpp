@@ -174,6 +174,7 @@ namespace native_renderer
             d.vertexFogAmount = number("SOTC_FOG_AMOUNT", d.vertexFogAmount);
             d.smoothFog = !on("SOTC_SMOOTH_FOG") || std::atoi(std::getenv("SOTC_SMOOTH_FOG")) != 0;
             d.zFog = !on("SOTC_NATIVE_ZFOG") || std::atoi(std::getenv("SOTC_NATIVE_ZFOG")) != 0;
+            d.sharpDistance = !on("SOTC_SHARP_DISTANCE") || std::atoi(std::getenv("SOTC_SHARP_DISTANCE")) != 0;
             d.glow = !on("SOTC_NATIVE_NOGLOW");
             d.depthOfField = !on("SOTC_NATIVE_NODOF");
             d.shadows = !on("SOTC_NATIVE_NOSHADOWS");
@@ -299,6 +300,8 @@ namespace native_renderer
             add("SOTC_SMOOTH_FOG=0");
         if (!t.zFog)
             add("SOTC_NATIVE_ZFOG=0");
+        if (!t.sharpDistance)
+            add("SOTC_SHARP_DISTANCE=0");
         const std::pair<bool, const char *> offs[] = {{t.glow, "SOTC_NATIVE_NOGLOW=1"}, {t.depthOfField, "SOTC_NATIVE_NODOF=1"}, {t.shadows, "SOTC_NATIVE_NOSHADOWS=1"},
                                                       {t.particles, "SOTC_NATIVE_NOPTCL=1"}, {t.screenBlur, "SOTC_NATIVE_NOSBLUR=1"}, {t.feedback, "SOTC_NATIVE_NOFEEDBACK=1"}, {t.reflections, "SOTC_NATIVE_NOREFLECT=1"},
                                                       {t.refraction, "SOTC_NATIVE_NOREFRACT=1"}};
@@ -425,6 +428,10 @@ namespace native_renderer
              &Tuning::smoothFog, nullptr, 0, 1, 1, "SOTC_SMOOTH_FOG"},
             {"zfog", "Depth fog", "Névoa de profundidade", "Far scenery fades into the sky.", "O cenário distante some no céu.",
              &Tuning::zFog, nullptr, 0, 1, 1, "SOTC_NATIVE_ZFOG"},
+            {"sharp_distance", "Sharp distance", "Distância nítida",
+             "Draws far scenery at your resolution. Off, or at 1x: the PS2's small, blurry picture. OpenGL only.",
+             "Desenha o cenário distante na sua resolução. Desligada, ou em 1x: a imagem pequena e borrada do PS2. Só no OpenGL.",
+             &Tuning::sharpDistance, nullptr, 0, 1, 1, "SOTC_SHARP_DISTANCE"},
             {"glow", "Glow", "Brilho (glow)", "The cutscenes' glowing layer.", "A camada brilhante das cenas.", &Tuning::glow, nullptr, 0, 1, 1,
              "SOTC_NATIVE_NOGLOW"},
             {"dof", "Depth of field", "Profundidade de campo", "Far things blurred in some scenes.", "O fundo desfocado em algumas cenas.",

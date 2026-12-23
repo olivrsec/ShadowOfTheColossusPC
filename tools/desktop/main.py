@@ -1359,6 +1359,7 @@ class Launcher:
         for key, title in (
             ("exact_alpha", "Transparências precisas"), ("bloom", "Bloom"),
             ("vertex_fog", "Névoa por distância"), ("smooth_fog", "Névoa suave"), ("zfog", "Névoa de profundidade"),
+            ("sharp_distance", "Distância nítida"),
             ("glow", "Brilho das cenas"), ("dof", "Profundidade de campo"),
             ("shadows", "Sombras"), ("particles", "Partículas"),
             ("screen_blur", "Borrão de tela"), ("feedback", "Rastro de movimento"),

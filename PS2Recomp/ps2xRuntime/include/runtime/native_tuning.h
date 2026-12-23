@@ -37,6 +37,9 @@ namespace native_renderer
         // (SOTC_SMOOTH_FOG=0 for the GS's way).
         bool smoothFog = true;
         bool zFog = true;           // fade into the sky by depth (SOTC_NATIVE_ZFOG=0)
+        // The picture far scenery fades into, at the render resolution instead
+        // of the PS2's 256 x 256, above 1x (SOTC_SHARP_DISTANCE=0).
+        bool sharpDistance = true;
         bool glow = true;           // layer 8 glow (SOTC_NATIVE_NOGLOW)
         bool depthOfField = true;   // SOTC_NATIVE_NODOF
         bool shadows = true;        // SOTC_NATIVE_NOSHADOWS

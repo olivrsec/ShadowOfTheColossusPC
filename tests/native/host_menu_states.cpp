@@ -391,6 +391,13 @@ int main()
     cheats::target = 0;
     std::puts("PASS: Cheats tab switches and teleports after a second confirm");
 
+    hostmenu::settings().fieldOfView = 0;
+    assert(hostmenu::valueText(hostmenu::kFieldOfView) == "Original");
+    hostmenu::change(hostmenu::kFieldOfView, 1); assert(hostmenu::valueText(hostmenu::kFieldOfView) == "+5°");
+    hostmenu::change(hostmenu::kFieldOfView, -1); hostmenu::change(hostmenu::kFieldOfView, -1);
+    assert(hostmenu::settings().fieldOfView == 30);
+    hostmenu::settings().fieldOfView = 0;
+
     // The game waits on settings tabs, and runs where the picture shows the change.
     key(KEY_F1); hostmenu::g_tab = 0; assert(hostmenu::pausesGame());
     hostmenu::g_tab = hostmenu::kQualityTab; assert(!hostmenu::pausesGame());
