@@ -2,6 +2,7 @@
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "runtime/cheats.h"
 #include "runtime/achievements.h"
 
 #include <array>
@@ -129,8 +130,8 @@ namespace sotc_achievements
     template <const GuestLayout &layout>
     inline bool assisted()
     {
-        // The two runtime cheats are implemented only in the USA edition.
-        return &layout == &usa && (assistEnabled("SOTC_INFINITE_HEALTH") || assistEnabled("SOTC_INFINITE_GRIP"));
+        // The cheats are implemented only in the USA edition.
+        return &layout == &usa && (cheats::used || assistEnabled("SOTC_INFINITE_HEALTH") || assistEnabled("SOTC_INFINITE_GRIP"));
     }
 
     template <const GuestLayout &layout>

@@ -28,6 +28,8 @@ namespace savestates
     std::filesystem::path path(int slot);
     // Guest side, every game camera update: saves after `minutes` of play (0: off).
     void autosaveTick(bool playing, int minutes);
+    // Saves over the older autosave now. False while another save or load runs.
+    bool autosaveNow();
     // Host side, before stopping the game: saves recent play, for 3 s at most.
     void autosaveBeforeExit();
     uint32_t checksum(std::span<const uint8_t> bytes);

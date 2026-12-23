@@ -1,4 +1,5 @@
 #include "runtime/host_menu.h"
+#include "runtime/cheats.h"
 #include "host_gamepad.h"
 #include "runtime/desktop_input.h"
 #include "runtime/desktop_video.h"
@@ -40,9 +41,11 @@ namespace
     bool g_quit = false;
     bool g_quitArmed = false; // "Quit game" needs a second Cross
     bool g_leaveArmed = false; // so does leaving a multiplayer session
+    bool g_goArmed = false; // and a teleport
+    int g_colossus = 0, g_shrine = 0;
     std::atomic<bool> g_holdBlock{false}; // a button pressed in the menu is still held
     int g_tab = 0, g_item = 0;
-    Rectangle g_tabRects[9]{};
+    Rectangle g_tabRects[10]{};
     std::vector<std::pair<Rectangle, int>> g_rowRects;
     bool g_stateConfirm = false, g_stateConfirmYes = false;
     int g_stateConfirmItem = 0;
@@ -113,6 +116,21 @@ namespace
             {"Quick state", "Estado rápido"},
             {"Autosave", "Salvamento automático"},
             {"Controls", "Controles"},
+            {"Cheats", "Trapaças"},
+            {"Infinite health", "Vida infinita"},
+            {"Wander takes no damage from hits. Deep falls and drowning can still kill him. Lasts until you close the game.",
+             "Wander não perde vida com golpes. Quedas altas e afogamento ainda podem matar. Vale até você fechar o jogo."},
+            {"Infinite stamina", "Vigor infinito"},
+            {"Wander never gets tired while holding on. Lasts until you close the game.",
+             "Wander não se cansa ao se segurar. Vale até você fechar o jogo."},
+            {"Go to colossus", "Ir ao colosso"},
+            {"Left and right choose. Confirm twice to go. This colossus becomes the next one, even if you beat it before. The game autosaves first: load it in States to come back.",
+             "Esquerda e direita escolhem. Confirme duas vezes para ir. Este colosso vira o próximo, mesmo que já derrotado. O jogo salva antes: carregue em Estados para voltar."},
+            {"Go to shrine", "Ir ao santuário"},
+            {"Left and right choose a save shrine by its square on the map. Confirm twice to go. The game autosaves first: load it in States to come back.",
+             "Esquerda e direita escolhem um santuário pelo quadrado no mapa. Confirme duas vezes para ir. O jogo salva antes: carregue em Estados para voltar."},
+            {"Confirm again to go", "Confirme de novo para ir"},
+            {"USA edition only", "Só na edição americana"},
             {"Mouse sensitivity", "Sensibilidade do mouse"},
             {"How far the camera turns when you move the mouse.", "Quanto a câmera gira quando você move o mouse."},
             {"Mouse camera", "Câmera no mouse"},
@@ -268,6 +286,10 @@ namespace
         kButtonPrompts,
         kAutosave,
         kPauseUnfocused,
+        kInfiniteHealth,
+        kInfiniteGrip,
+        kGoToColossus,
+        kGoToShrine,
 #endif
     };
 
@@ -324,6 +346,15 @@ namespace
         {kButtonPrompts, "Button icons",
          "The buttons shown in tutorials and menus. Keyboard and mouse shows your own keys."},
     };
+    const Item kCheatItems[] = {
+        {kInfiniteHealth, "Infinite health",
+         "Wander takes no damage from hits. Deep falls and drowning can still kill him. Lasts until you close the game."},
+        {kInfiniteGrip, "Infinite stamina", "Wander never gets tired while holding on. Lasts until you close the game."},
+        {kGoToColossus, "Go to colossus",
+         "Left and right choose. Confirm twice to go. This colossus becomes the next one, even if you beat it before. The game autosaves first: load it in States to come back."},
+        {kGoToShrine, "Go to shrine",
+         "Left and right choose a save shrine by its square on the map. Confirm twice to go. The game autosaves first: load it in States to come back."},
+    };
 #endif
     const Item kSystemItems[] = {
 #ifdef PS2X_DESKTOP_VIDEO
@@ -347,11 +378,12 @@ namespace
     // all, the layers; Renderer the rest.
     constexpr int kQualityTab = 1, kRendererTab = 2, kDebugTab = 3;
 #ifdef HOSTMENU_DESKTOP
-    constexpr int kStatesTab = 7;
+    constexpr int kStatesTab = 8;
 #else
     constexpr int kStatesTab = 6;
 #endif
     constexpr int kTabCount = kStatesTab + 2;
+    static_assert(kTabCount <= static_cast<int>(std::size(g_tabRects)));
     const Tab kTabs[] = {
         {"Video", kVideoItems, static_cast<int>(sizeof(kVideoItems) / sizeof(kVideoItems[0]))},
         {"Quality", nullptr, -1},
@@ -360,6 +392,7 @@ namespace
         {"Sound", kSoundItems, 1},
 #ifdef HOSTMENU_DESKTOP
         {"Controls", kControlsItems, 6},
+        {"Cheats", kCheatItems, 4},
 #endif
         // The campaign language comes last, shown only when it can change.
 #ifdef PS2X_DESKTOP_VIDEO
@@ -600,6 +633,16 @@ namespace
         case kAutosave:
             return g_settings.autosaveMinutes == 0 ? T("Off") : std::to_string(g_settings.autosaveMinutes) + " min";
         case kPauseUnfocused: return T(g_settings.pauseUnfocused ? "On" : "Off");
+        case kInfiniteHealth:
+        case kInfiniteGrip:
+        case kGoToColossus:
+        case kGoToShrine:
+            if (!cheats::available)
+                return T("USA edition only");
+            if (id == kInfiniteHealth) return T(cheats::infiniteHealth ? "On" : "Off");
+            if (id == kInfiniteGrip) return T(cheats::infiniteGrip ? "On" : "Off");
+            if (g_goArmed) return T("Confirm again to go");
+            return id == kGoToColossus ? cheats::kColossi[g_colossus] : cheats::kShrines[g_shrine].name;
 #endif
 #ifdef PS2X_DESKTOP_VIDEO
         case kMultiplayer:
@@ -726,6 +769,20 @@ namespace
             break;
         }
         case kPauseUnfocused: g_settings.pauseUnfocused = !g_settings.pauseUnfocused; break;
+        case kInfiniteHealth:
+        case kInfiniteGrip:
+            if (cheats::available)
+                cheats::toggle(id == kInfiniteHealth ? cheats::infiniteHealth : cheats::infiniteGrip);
+            return;
+        case kGoToColossus:
+        case kGoToShrine:
+        {
+            const int count = id == kGoToColossus ? static_cast<int>(std::size(cheats::kColossi)) : cheats::kShrineCount;
+            int &choice = id == kGoToColossus ? g_colossus : g_shrine;
+            choice = (choice + count + dir) % count;
+            g_goArmed = false;
+            return;
+        }
 #endif
         case kVolume: g_settings.volume = std::clamp(g_settings.volume + dir, 0, 10); break;
         case kLanguage: g_settings.language = (g_settings.language + 3 + dir) % 3; break;
@@ -882,7 +939,7 @@ namespace
         g_holdBlock = true; // until the closing button is released
         g_open = false;
         g_help = false;
-        g_quitArmed = g_leaveArmed = false;
+        g_goArmed = g_quitArmed = g_leaveArmed = false;
         g_stateConfirm = false;
         g_lastSelect = -1.0;
 #if defined(PS2X_DESKTOP_VIDEO) && !defined(__ANDROID__)
@@ -1370,13 +1427,13 @@ void update()
         const Vector2 pointer = GetMousePosition();
         for (int i = 0; i < kTabCount; ++i) {
             if (CheckCollisionPointRec(pointer, g_tabRects[i])) {
-                g_tab = i; g_item = 0; g_quitArmed = g_leaveArmed = false;
+                g_tab = i; g_item = 0; g_goArmed = g_quitArmed = g_leaveArmed = false;
                 return;
             }
         }
         for (const auto &row : g_rowRects) {
             if (CheckCollisionPointRec(pointer, row.first)) {
-                if (g_item != row.second) g_quitArmed = g_leaveArmed = false;
+                if (g_item != row.second) g_goArmed = g_quitArmed = g_leaveArmed = false;
                 g_item = row.second;
                 mouseActivate = true;
                 break;
@@ -1389,7 +1446,7 @@ void update()
     {
         g_tab = (g_tab + (pressed(kR1) ? 1 : kTabCount - 1)) % kTabCount;
         g_item = 0;
-        g_quitArmed = g_leaveArmed = false;
+        g_goArmed = g_quitArmed = g_leaveArmed = false;
         return;
     }
     const int count = itemCount(g_tab);
@@ -1413,7 +1470,7 @@ void update()
     if (pressed(kUp) || pressed(kDown))
     {
         g_item = (g_item + (pressed(kDown) ? 1 : count - 1)) % count;
-        g_quitArmed = g_leaveArmed = false;
+        g_goArmed = g_quitArmed = g_leaveArmed = false;
     }
     if (isTuningTab(g_tab))
     {
@@ -1441,6 +1498,20 @@ void update()
         return;
     }
     const ItemId id = tab.items[g_item].id;
+#ifdef HOSTMENU_DESKTOP
+    if ((id == kGoToColossus || id == kGoToShrine) && (mouseActivate || pressed(kCross)))
+    {
+        if (!cheats::available)
+            return;
+        if (g_goArmed)
+        {
+            cheats::teleport(id == kGoToColossus ? g_colossus + 1 : cheats::kShrineTarget + g_shrine);
+            close(); // the game runs again and goes
+        }
+        g_goArmed = !g_goArmed;
+        return;
+    }
+#endif
     if (mouseActivate || pressed(kCross) || pressed(kRight))
         change(id, +1);
     else if (pressed(kLeft) && id != kQuit

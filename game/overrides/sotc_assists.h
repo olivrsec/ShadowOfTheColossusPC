@@ -2,6 +2,7 @@
 
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
+#include "runtime/cheats.h"
 
 #include <cmath>
 #include <cstdio>
@@ -109,7 +110,7 @@ inline PS2Runtime::RecompiledFunction original = nullptr;
 template <Change change>
 void guardReduction(uint8_t *ram, R5900Context *ctx, PS2Runtime *runtime)
 {
-    if (skipReduction(change, ram, ctx))
+    if ((change == Change::AddGrip ? cheats::infiniteGrip : cheats::infiniteHealth) && skipReduction(change, ram, ctx))
         ctx->f[12] = change == Change::SetHealth ? read<float>(ram, kHealth) : 0.f;
     original<change>(ram, ctx, runtime);
 }
@@ -131,17 +132,18 @@ bool installReduction(PS2Runtime &runtime, uint32_t address)
 
 inline void install(PS2Runtime &runtime)
 {
-    if (enabled(std::getenv("SOTC_INFINITE_HEALTH")) &&
-        runtime.hasFunction(kSetPlayerHp) && runtime.hasFunction(kAddPlayerHp))
+    // Always in place: the F1 menu switches them while the game runs.
+    if (runtime.hasFunction(kSetPlayerHp) && runtime.hasFunction(kAddPlayerHp))
     {
-        const bool setInstalled = installReduction<Change::SetHealth>(runtime, kSetPlayerHp);
-        const bool addInstalled = installReduction<Change::AddHealth>(runtime, kAddPlayerHp);
-        if (setInstalled || addInstalled)
-            std::fprintf(stderr, "[sotc] infinite health enabled\n");
+        installReduction<Change::SetHealth>(runtime, kSetPlayerHp);
+        installReduction<Change::AddHealth>(runtime, kAddPlayerHp);
     }
-    if (enabled(std::getenv("SOTC_INFINITE_GRIP")) && runtime.hasFunction(kAddPlayerGrip) &&
-        installReduction<Change::AddGrip>(runtime, kAddPlayerGrip))
-        std::fprintf(stderr, "[sotc] infinite grip enabled\n");
+    if (runtime.hasFunction(kAddPlayerGrip))
+        installReduction<Change::AddGrip>(runtime, kAddPlayerGrip);
+    if (enabled(std::getenv("SOTC_INFINITE_HEALTH")))
+        cheats::infiniteHealth = cheats::used = true;
+    if (enabled(std::getenv("SOTC_INFINITE_GRIP")))
+        cheats::infiniteGrip = cheats::used = true;
 }
 
 } // namespace sotc_assists

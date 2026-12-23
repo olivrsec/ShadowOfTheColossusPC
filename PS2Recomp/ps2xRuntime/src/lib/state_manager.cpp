@@ -135,6 +135,7 @@ int olderAutoSlot()
     return older;
 }
 }
+bool autosaveNow() { return tryRequest(Action::Save, olderAutoSlot()); }
 void autosaveTick(bool playing, int minutes)
 {
     {
@@ -147,7 +148,7 @@ void autosaveTick(bool playing, int minutes)
         lastTick = now;
         if (unsavedPlay < std::chrono::minutes(minutes) || now < autosaveRetryAt) return;
     }
-    tryRequest(Action::Save, olderAutoSlot());
+    autosaveNow();
 }
 void autosaveBeforeExit()
 {

@@ -369,6 +369,28 @@ int main()
         hostmenu::change(hostmenu::kAutosave, -1);
         assert(hostmenu::settings().autosaveMinutes == minutes);
     }
+    // Cheats: nothing without the game's hooks, then switches and a teleport on a second confirm.
+    hostmenu::change(hostmenu::kInfiniteHealth, 1);
+    assert(!cheats::infiniteHealth && hostmenu::valueText(hostmenu::kInfiniteHealth) == "USA edition only");
+    cheats::available = true;
+    assert(!cheats::used);
+    hostmenu::change(hostmenu::kInfiniteHealth, 1);
+    assert(cheats::infiniteHealth && cheats::used && hostmenu::valueText(hostmenu::kInfiniteHealth) == "On");
+    hostmenu::change(hostmenu::kInfiniteHealth, 1);
+    assert(!cheats::infiniteHealth && cheats::used);
+    key(KEY_F1); hostmenu::g_tab = 6; hostmenu::g_item = 2;
+    assert(std::string(hostmenu::kTabs[6].label) == "Cheats");
+    key(KEY_LEFT); assert(hostmenu::valueText(hostmenu::kGoToColossus) == "16. Malus");
+    key(KEY_RIGHT); key(KEY_RIGHT); assert(hostmenu::valueText(hostmenu::kGoToColossus) == "2. Quadratus");
+    key(KEY_ENTER); assert(!cheats::target && hostmenu::valueText(hostmenu::kGoToColossus) == "Confirm again to go");
+    key(KEY_DOWN); assert(hostmenu::valueText(hostmenu::kGoToColossus) == "2. Quadratus");
+    key(KEY_UP); key(KEY_ENTER); key(KEY_ENTER);
+    assert(cheats::target == 2 && !hostmenu::isOpen());
+    key(KEY_F1); hostmenu::g_item = 3; key(KEY_ENTER); key(KEY_ENTER);
+    assert(cheats::target == cheats::kShrineTarget && !hostmenu::isOpen());
+    cheats::target = 0;
+    std::puts("PASS: Cheats tab switches and teleports after a second confirm");
+
     // The game waits on settings tabs, and runs where the picture shows the change.
     key(KEY_F1); hostmenu::g_tab = 0; assert(hostmenu::pausesGame());
     hostmenu::g_tab = hostmenu::kQualityTab; assert(!hostmenu::pausesGame());
