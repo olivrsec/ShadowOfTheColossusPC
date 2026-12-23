@@ -1686,7 +1686,7 @@ class Launcher:
         self.grip_choice = style(Gtk.CheckButton(label=tr("Resistência infinita")), "sound-option")
         self.grip_choice.set_active(self.preferences["infinite_grip"])
         preferences_panel.pack_start(self.grip_choice, False, False, 0)
-        preferences_panel.pack_start(label(tr("Disponíveis na edição USA. Desligadas por padrão. Aplicadas na próxima abertura do jogo."), "muted", wrap=True), False, False, 0)
+        preferences_panel.pack_start(label(tr("Só na edição USA. Valem na próxima abertura do jogo. Durante o jogo, use F1 > Trapaças."), "muted", wrap=True), False, False, 0)
         self.sound_choice = style(Gtk.CheckButton(label=tr("Sons da interface")), "sound-option")
         self.sound_choice.set_active(self.preferences["ui_sounds"])
         preferences_panel.pack_start(self.sound_choice, False, False, 0)

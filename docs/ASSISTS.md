@@ -1,20 +1,35 @@
-# Vida e força de agarre infinitas
+# Trapaças: vida, resistência e teletransporte
 
-As duas opções começam desativadas e podem ser ligadas separadamente no
-launcher. Ao iniciar o executável diretamente, use `SOTC_INFINITE_HEALTH=1`
-para vida ou `SOTC_INFINITE_GRIP=1` para força de agarre. Ambas se aplicam à
-edição USA SCUS-97472.
+Tudo começa desligado e só funciona na edição USA (SCUS-97472) no PC.
 
-A proteção mantém o valor atual da barra nos pontos em que Wander receberia
-dano ou gastaria força de agarre durante o jogo. Isso cobre os golpes letais
-tratados pelo sistema de dano. Recuperação, limites das barras, melhorias por
-itens, animações de impacto e quedas continuam a cargo do jogo. Mortes
-forçadas por outros mecanismos e mudanças de vida do final roteirizado
-continuam possíveis. Wander com vida zerada segue o fluxo de morte do jogo.
+## Durante o jogo
 
-As opções ficam nas configurações do launcher. O código de proteção lê os
-valores máximos do jogo e altera somente o argumento das rotinas que reduzem
-as barras. Os arquivos do memory card são gravados pelo jogo durante a
-gravação normal. Um save state registra as barras e o progresso que a sessão
-alcançou com as opções ativas. Ao carregar, as opções da sessão em execução
-determinam a proteção dali em diante.
+Abra **F1 → Trapaças**.
+
+- **Vida infinita:** os golpes não tiram vida de Wander. Algumas mortes ainda
+  podem acontecer, como as que o jogo força em certas cenas.
+- **Resistência infinita:** Wander não se cansa ao se segurar.
+- **Ir ao colosso:** escolha um dos 16 com esquerda e direita e confirme duas
+  vezes. Ele vira o seu próximo colosso, mesmo que você já o tenha derrotado.
+- **Ir ao santuário:** leva ao templo ou a um dos outros 24 santuários. O nome é o
+  quadrado dele no mapa do jogo.
+
+Vida e resistência valem até você fechar o jogo. Antes de um teletransporte, o jogo
+salva automaticamente. Para voltar, carregue esse salvamento em **F1 → Estados**.
+O cartão de memória só muda quando você salva num santuário.
+
+Depois que você usa uma trapaça, as conquistas daquela sessão ficam marcadas como
+assistidas.
+
+## Pelo launcher
+
+Em **Configurações**, você pode deixar vida ou resistência ligadas desde o início do
+jogo. Ao abrir o executável direto, use `SOTC_INFINITE_HEALTH=1` ou
+`SOTC_INFINITE_GRIP=1`.
+
+## Como funciona
+
+A proteção age nas rotinas do jogo que tiram vida ou resistência e mantém o valor atual
+da barra. Recuperar vida, ganhar barra com itens, animações de impacto e quedas
+continuam por conta do jogo. As mudanças de vida do final da história também. Se a
+vida já estiver em zero, Wander morre normalmente.

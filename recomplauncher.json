@@ -98,7 +98,7 @@
     {
       "id": "vsync",
       "label": "VSync",
-      "help": "Synchronize presentation with the display refresh to reduce tearing.",
+      "help": "Match the picture to your monitor to reduce tearing.",
       "defaults": { "vsync": "1" },
       "choices": [
         { "label": "On", "set": { "vsync": "1" } },
@@ -118,7 +118,7 @@
     {
       "id": "cap30",
       "label": "30 FPS presentation limit",
-      "help": "Limit output to 30 FPS with frame generation disabled. Actual new-frame delivery still depends on the scene and the computer.",
+      "help": "Show at most 30 frames per second, with frame generation off. Heavy scenes can still run slower.",
       "defaults": { "cap30": "0" },
       "choices": [
         { "label": "Off", "set": { "cap30": "0" } },
@@ -128,7 +128,7 @@
     {
       "id": "show_fps",
       "label": "FPS display",
-      "help": "Show new frames and game submissions. Generated frames are counted separately when enabled.",
+      "help": "Show the new frames per second and how often the game draws. Generated frames are counted separately.",
       "defaults": { "show_fps": "1" },
       "choices": [
         { "label": "On", "set": { "show_fps": "1" } },
@@ -180,7 +180,7 @@
       "id": "infinite_health",
       "label": "Infinite health",
       "group": "Assists (USA edition)",
-      "help": "Prevents health loss for Wander in the USA edition. Takes effect on the next launch.",
+      "help": "Hits take no health from Wander. USA edition only. Takes effect on the next launch.",
       "in": "launcher",
       "defaults": { "infinite_health": "false" },
       "choices": [
@@ -190,9 +190,9 @@
     },
     {
       "id": "infinite_grip",
-      "label": "Infinite grip",
+      "label": "Infinite stamina",
       "group": "Assists (USA edition)",
-      "help": "Prevents grip loss while climbing in the USA edition. Takes effect on the next launch.",
+      "help": "Wander does not get tired while climbing. USA edition only. Takes effect on the next launch.",
       "in": "launcher",
       "defaults": { "infinite_grip": "false" },
       "choices": [

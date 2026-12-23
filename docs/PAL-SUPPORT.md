@@ -19,8 +19,9 @@ The default **Automatic** setting selects native rendering on Linux and
 Windows. GS compatibility is much heavier on the CPU. Choose
 **Graphics → PAL renderer** in the standalone launcher to select either
 renderer manually. RecompLauncher exposes the same preference under
-**PAL renderer**. Changes take effect the next time you open the game. An existing renderer preference is kept. You can select
-**GS compatibility** for scenes that still have visual differences.
+**PAL renderer**. Changes take effect the next time you open the game, and
+updates keep the renderer you chose. Try **GS compatibility** if a scene still
+looks different from the PS2.
 
 Both renderers honor the game's original 50/60 Hz selection. Open F1 and
 enable **Show FPS** to see the rate of new pictures and how often the game

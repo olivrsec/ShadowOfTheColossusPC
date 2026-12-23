@@ -120,7 +120,7 @@ namespace
             {"Infinite health", "Vida infinita"},
             {"Hits take no health from Wander. Some deaths can still happen. Lasts until you close the game.",
              "Os golpes não tiram vida de Wander. Algumas mortes ainda podem acontecer. Vale até você fechar o jogo."},
-            {"Infinite stamina", "Vigor infinito"},
+            {"Infinite stamina", "Resistência infinita"},
             {"Wander never gets tired while holding on. Lasts until you close the game.",
              "Wander não se cansa ao se segurar. Vale até você fechar o jogo."},
             {"Go to colossus", "Ir ao colosso"},
@@ -190,8 +190,8 @@ namespace
             {"Window resolution", "Resolução da janela"},
             {"FSR 1 upscaling", "Upscaling FSR 1"},
             {"Frame generation (2x)", "Geração de quadros (2x)"},
-            {"The native renderer adds an interpolated frame when the display has room. The game keeps its base frame rate.",
-             "O renderizador nativo gera um quadro intermediário quando há tempo para exibi-lo. O jogo mantém a taxa de quadros base."},
+            {"Adds an in-between frame when your monitor has room for it. The game itself keeps its speed. Needs the native renderer.",
+             "Põe um quadro intermediário quando o monitor tem espaço para ele. O jogo mantém a sua velocidade. Precisa do renderizador nativo."},
             {"Requires native renderer", "Requer renderizador nativo"},
             {"Change the PAL renderer in the launcher", "Altere o renderizador PAL no launcher"},
             {"Shows game frames and the video frame rate, including any generated frames.",
@@ -204,8 +204,8 @@ namespace
              "Lower the resolution in Quality to reduce rendering load. Sharp mode uses whole-pixel scaling.",
              "Usa AMD FSR 1 para ampliar a imagem do jogo quando ela é menor que a área de exibição. "
              "Reduza a resolução em Qualidade para aliviar a renderização. O modo Nítido usa escala inteira."},
-            {"Synchronizes frame presentation with the monitor to reduce tearing.",
-             "Sincroniza a apresentação dos quadros com o monitor para reduzir cortes na imagem."},
+            {"Matches the picture to your monitor to reduce tearing.",
+             "Acerta a imagem com o monitor para reduzir cortes na tela."},
             {"Volume", "Volume"},
             {"Language", "Idioma"},
             {"Game language", "Idioma do jogo"},
@@ -320,7 +320,7 @@ namespace
          "Fit keeps the original 4:3 view. Widescreen adapts the camera to the display aspect. "
          "Stretch fills the screen. Sharp uses the largest whole multiple of the original size."},
 #ifdef PS2X_DESKTOP_VIDEO
-        {kVSync, "VSync", "Synchronizes frame presentation with the monitor to reduce tearing."},
+        {kVSync, "VSync", "Matches the picture to your monitor to reduce tearing."},
         {kFullscreen, "Fullscreen", "Uses the current monitor's resolution in fullscreen. F11 also toggles this."},
         {kWindowResolution, "Window resolution",
          "Selects the game window size. Automatic lets you resize it freely. Fullscreen uses the monitor resolution."},
@@ -328,7 +328,7 @@ namespace
          "Uses AMD FSR 1 to upscale the game picture when it is smaller than the display area. "
          "Lower the resolution in Quality to reduce rendering load. Sharp mode uses whole-pixel scaling."},
         {kFrameGeneration, "Frame generation (2x)",
-         "The native renderer adds an interpolated frame when the display has room. The game keeps its base frame rate."},
+         "Adds an in-between frame when your monitor has room for it. The game itself keeps its speed. Needs the native renderer."},
 #endif
     };
     const Item kSoundItems[] = {

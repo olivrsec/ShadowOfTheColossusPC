@@ -294,8 +294,8 @@ Automático · último dispositivo usado	Automatic · last device used	Automáti
 No modo Automático, os ícones acompanham o último dispositivo usado durante o jogo. Os atalhos de teclado respeitam seu perfil de controles. Você também pode trocar o modo durante o jogo, em F1 > Controles.	Automatic mode switches icons to match your last input during play. Keyboard prompts follow your control bindings. You can also change the mode during play, in F1 > Controls.	El modo Automático cambia los iconos según el último dispositivo usado durante la partida. Las teclas mostradas respetan tu perfil de controles. También puedes cambiar el modo durante la partida, en F1 > Controles.	自動モードでは、プレイ中に最後に操作したデバイスに応じてアイコンが切り替わります。キー表示は操作設定に従います。モードはプレイ中に F1 > Controls でも変更できます。
 Assistências (cheats)	Assists (cheats)	Ayudas (trucos)	アシスト（チート）
 Vida infinita	Infinite health	Salud infinita	体力無限
-Resistência infinita	Infinite grip	Resistencia infinita	スタミナ無限
-Disponíveis na edição USA. Desligadas por padrão. Aplicadas na próxima abertura do jogo.	Available in the USA edition. Off by default. Apply on the next game launch.	Disponibles en la edición USA. Desactivadas por defecto. Se aplican al volver a iniciar el juego.	米国版で利用できます。初期設定では無効です。次回起動時に反映されます。
+Resistência infinita	Infinite stamina	Resistencia infinita	スタミナ無限
+Só na edição USA. Valem na próxima abertura do jogo. Durante o jogo, use F1 > Trapaças.	USA edition only. They apply the next time you open the game. During play, use F1 > Cheats.	Solo en la edición USA. Se aplican al volver a iniciar el juego. Durante la partida, usa F1 > Cheats.	米国版のみ。次回起動時に反映されます。プレイ中は F1 > Cheats で変更できます。
 Setas mover · Enter confirmar · Esc voltar	Arrows move · Enter confirm · Esc back	Flechas mover · Enter confirmar · Esc volver	矢印キーで移動 · Enter で決定 · Esc で戻る
 Texturas	Textures	Texturas	テクスチャ
 Mods de textura	Texture mods	Mods de texturas	テクスチャ MOD
@@ -314,7 +314,7 @@ Texturas originais	Original textures	Texturas originales	元のテクスチャ
 Pacote selecionado · {name}	Selected pack · {name}	Paquete seleccionado · {name}	選択中のパック · {name}
 A edição PAL usa as texturas originais.	The PAL edition uses the original textures.	La edición PAL usa las texturas originales.	PAL 版では元のテクスチャが使われます。
 Selecione a pasta que contém os arquivos de textura.	Select the folder containing the texture files.	Selecciona la carpeta que contiene los archivos de textura.	テクスチャファイルの入ったフォルダーを選んでください。
-A pasta contém nomes de textura no formato esperado, mas nenhum PNG ou DDS válido nos formatos BC1, BC2, BC3 ou BC7.	The texture filenames have the expected format. The folder needs at least one valid PNG or BC1, BC2, BC3, or BC7 DDS file.	Los nombres de las texturas tienen el formato esperado. La carpeta debe contener al menos un PNG válido o un DDS válido en formato BC1, BC2, BC3 o BC7.	テクスチャのファイル名は所定の形式です。有効な PNG または DDS（BC1、BC2、BC3、BC7）が 1 つ以上必要です。
+A pasta contém nomes de textura no formato esperado, mas nenhum PNG ou DDS válido nos formatos BC1, BC2, BC3 ou BC7.	The filenames are right, but the folder has no valid PNG or DDS file (BC1, BC2, BC3, or BC7).	Los nombres de las texturas tienen el formato esperado. La carpeta debe contener al menos un PNG válido o un DDS válido en formato BC1, BC2, BC3 o BC7.	テクスチャのファイル名は所定の形式です。有効な PNG または DDS（BC1、BC2、BC3、BC7）が 1 つ以上必要です。
 Tela larga adaptável	Adaptive widescreen	Panorámica adaptable	アダプティブワイド
 Tela larga · indisponível no PAL	Widescreen · unavailable in PAL	Panorámica · no disponible en PAL	ワイド · PAL 版では利用不可
 Renderizador PAL	PAL renderer	Renderizador PAL	PAL レンダラー

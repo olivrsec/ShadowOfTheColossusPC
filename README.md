@@ -29,6 +29,14 @@ close the menu.
 
 ![The Controls tab in the F1 menu](docs/f1-controls.png)
 
+**Your keys in the tutorials.** Tutorial messages, menus, and the map show your own
+keyboard and mouse keys. Change the icons in **F1 → Controls → Button icons**.
+
+**Cheats tab.** Press **F1** and open **Cheats** for infinite health, infinite
+stamina, and teleports to any colossus or save shrine. The game autosaves before
+a teleport. After you use a cheat, achievements you earn in that session are
+marked as assisted.
+
 **Grab toggle.** Press the grab button once to hold on, and press it again to let
 go. It works on the mouse and on a controller. Turn it on in
 **F1 → Controls → Grab**.
@@ -47,7 +55,7 @@ resolution. Pick **Original** in **F1 → Quality** if you want the PS2 look.
   you need to go back.
 - Save messages follow the language of the menu.
 
-The mouse camera, autosave, and widescreen need the USA disc.
+The mouse camera, autosave, cheats, tutorial keys, and widescreen need the USA disc.
 
 ## What you need
 
@@ -127,16 +135,19 @@ version uses the `data/player` folder next to the launcher.
   disc. [Texture guide](docs/TEXTURE-MODS.md)
 - **Two players:** fight the colossi together on the same network. This mode is
   experimental and needs the USA disc on both sides. [Multiplayer guide (Portuguese)](docs/MULTIPLAYER.md)
-- **Assists:** infinite health and infinite grip, both off by default, for the USA
-  disc. [Assists guide (Portuguese)](docs/ASSISTS.md)
+- **Cheats:** the launcher can start the game with infinite health or stamina already
+  on. [Cheats guide (Portuguese)](docs/ASSISTS.md)
 - **Languages:** you can use the launcher in English, Portuguese, Spanish, or Japanese.
   The USA game has a Brazilian Portuguese translation, and the European disc has
   English, French, German, Italian, and Spanish. [European edition](docs/PAL-SUPPORT.md)
 
 ## Known limits
 
-- I have not tested the colossus fights on this fork. GenissonEmilio tested 4 of
-  the 16 on the original port: Valus, Quadratus, Hydrus, and Basaran.
+- On this fork, only Valus has been beaten from start to finish. Ten more fights
+  start correctly but have not been finished: Quadratus, Gaius, Phaedra, Barba,
+  Hydrus, Basaran, Dirge, Celosia, Pelagia, and Cenobia. The other five have not
+  been started. GenissonEmilio beat Valus, Quadratus, Hydrus, and Basaran on the
+  original port.
 - Some fog, shadow, and lighting effects differ from the PS2.
 - If the game stutters with VSync on, turn it off in **F1 → Video**.
 - This repository includes the Android code, but I do not publish an Android app.

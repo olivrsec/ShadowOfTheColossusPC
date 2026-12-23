@@ -10,7 +10,7 @@ com SSE4.1, GPU com OpenGL 3.3, 8 GB de RAM e 15 GB livres.
 
 Os dados locais ficam em %LOCALAPPDATA%\ShadowOfTheColossusPC.
 Use Meus saves para copiar seu cartão de memória e salve nos altares.
-Os save states de F5/F8 estão disponíveis na edição Linux.
+No jogo, F5 salva um estado rápido e F8 carrega.
 Sobre cria um atalho no menu Iniciar.
 
 O código correspondente do port está em compiler/source e as dependências
