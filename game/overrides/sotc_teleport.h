@@ -18,6 +18,7 @@ namespace sotc_teleport
     inline constexpr uint32_t kPerTick = 0x01343010u; // GAMEUTIL_get_1p_right_analog_input
     inline constexpr uint32_t kCameraReturn = 0x0141EAD8u; // its call from the game camera, once a tick
     inline constexpr uint32_t kFirstObject = 0x0137C348u, kSetPosition = 0x013522A0u, kSetActiveBoss = 0x013494D8u;
+    inline constexpr uint32_t kLoadStage = 0x0135DF88u; // forceLoadSeamlessStage
     inline constexpr uint32_t kWanders = 0x01465900u, kHorses = 0x01465904u;
     inline constexpr uint32_t kAttract = 0x01465E38u, kTitleActive = 0x01466DB4u, kTimeAttack = 0x01465D38u;
     inline constexpr uint32_t kActiveBoss = 0x01465AD0u;
@@ -137,6 +138,10 @@ namespace sotc_teleport
             call(ram, ctx, runtime, kSetPosition, horse, horseSpot);
         if (const uint32_t wander = call(ram, ctx, runtime, kFirstObject, kWanders))
             call(ram, ctx, runtime, kSetPosition, wander, wanderSpot);
+        // The game loads the land when Wander walks over a line in a square,
+        // which he skipped: without this it stays empty until he does.
+        if (ticks == kHeldTicks - 1)
+            call(ram, ctx, runtime, kLoadStage, 0);
     }
 
     inline void hook(uint8_t *ram, R5900Context *ctx, PS2Runtime *runtime)
@@ -149,7 +154,7 @@ namespace sotc_teleport
     inline void install(PS2Runtime &runtime)
     {
         if (!runtime.hasFunction(kPerTick) || !runtime.hasFunction(kFirstObject) || !runtime.hasFunction(kSetPosition) ||
-            !runtime.hasFunction(kSetActiveBoss) || runtime.lookupFunction(kPerTick) == hook)
+            !runtime.hasFunction(kSetActiveBoss) || !runtime.hasFunction(kLoadStage) || runtime.lookupFunction(kPerTick) == hook)
             return;
         original = runtime.lookupFunction(kPerTick);
         runtime.registerFunction(kPerTick, hook);
