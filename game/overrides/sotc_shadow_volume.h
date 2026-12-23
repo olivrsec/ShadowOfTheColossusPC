@@ -31,9 +31,14 @@ struct PointHash
     }
 };
 
-// triangles: three camera-space points each; d: the extrusion; put: a corner of the volume.
-template <typename Put>
-void build(const std::vector<Point> &triangles, const float d[3], Put &&put)
+struct Volume
+{
+    std::vector<Point> corners;    // near and far end of each extrusion edge
+    std::vector<uint32_t> indices; // three per triangle, into corners
+};
+
+// triangles: three camera-space points each; d: the extrusion.
+inline void build(const std::vector<Point> &triangles, const float d[3], Volume &volume)
 {
     struct Extruded
     {
@@ -48,6 +53,8 @@ void build(const std::vector<Point> &triangles, const float d[3], Put &&put)
     static thread_local std::vector<Extruded> points;
     static thread_local std::unordered_map<Point, uint32_t, PointHash> ids;
     static thread_local std::vector<Wall> walls;
+    volume.indices.clear();
+    const auto put = [&](uint32_t corner) { volume.indices.push_back(corner); };
     points.clear();
     ids.clear();
     walls.clear();
@@ -88,9 +95,9 @@ void build(const std::vector<Point> &triangles, const float d[3], Put &&put)
             continue; // the microcode drops a triangle with an edge wholly behind
         // Caps, faces outwards.
         for (const int k : {0, 1, 2})
-            put(points[id[k]].near);
+            put(id[k] * 2u);
         for (const int k : {0, 2, 1})
-            put(points[id[k]].far);
+            put(id[k] * 2u + 1u);
         for (int k = 0; k < 3; ++k)
         {
             const uint32_t from = id[k], to = id[(k + 1) % 3];
@@ -104,15 +111,18 @@ void build(const std::vector<Point> &triangles, const float d[3], Put &&put)
         int count = 0;
         for (; i < walls.size() && walls[i].key == key; ++i)
             count += walls[i].count;
-        const Extruded *from = &points[key >> 32], *to = &points[key & 0xFFFFFFFFu];
+        uint32_t from = static_cast<uint32_t>(key >> 32) * 2u, to = static_cast<uint32_t>(key) * 2u;
         if (count < 0)
             std::swap(from, to);
         for (count = count < 0 ? -count : count; count > 0; --count)
         {
-            put(from->near), put(from->far), put(to->far);
-            put(from->near), put(to->far), put(to->near);
+            put(from), put(from + 1u), put(to + 1u);
+            put(from), put(to + 1u), put(to);
         }
     }
+    volume.corners.clear();
+    for (const Extruded &e : points)
+        volume.corners.insert(volume.corners.end(), {e.near, e.far});
 }
 
 } // namespace sotc_shadow_volume

@@ -8,6 +8,15 @@
 using sotc_shadow_volume::Point;
 using Mesh = std::vector<Point>;
 
+// The volume's triangles as corners in a row.
+static void append(Mesh &mesh, const Mesh &triangles, const float light[3])
+{
+    sotc_shadow_volume::Volume volume;
+    sotc_shadow_volume::build(triangles, light, volume);
+    for (const uint32_t i : volume.indices)
+        mesh.push_back(volume.corners.at(i));
+}
+
 // Signed crossings of the ray from the camera to p.
 static int count(const Mesh &volume, const Point &p)
 {
@@ -61,8 +70,8 @@ int main()
         const float light[3] = {4.0f * unit(random), -4.0f, 4.0f * unit(random)};
         Mesh prisms, volume;
         for (size_t i = 0; i < triangles.size(); i += 3) // alone, no wall cancels
-            sotc_shadow_volume::build({triangles[i], triangles[i + 1], triangles[i + 2]}, light, [&](const Point &p) { prisms.push_back(p); });
-        sotc_shadow_volume::build(triangles, light, [&](const Point &p) { volume.push_back(p); });
+            append(prisms, {triangles[i], triangles[i + 1], triangles[i + 2]}, light);
+        append(volume, triangles, light);
         before += prisms.size();
         after += volume.size();
         for (int i = 0; i < 400; ++i)
@@ -84,10 +93,10 @@ int main()
             large.insert(large.end(), {at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)});
         }
     const float light[3] = {1, -9, 2};
-    size_t corners = 0;
+    sotc_shadow_volume::Volume reused;
     const auto start = std::chrono::steady_clock::now();
     for (int i = 0; i < 100; ++i)
-        sotc_shadow_volume::build(large, light, [&](const Point &) { ++corners; });
+        sotc_shadow_volume::build(large, light, reused);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / 100;
     std::printf("shadow volume: %d mismatches, %d shadowed samples, %zu -> %zu corners, %.3f ms for %zu triangles\n",
                 failures, shadowed, before, after, ms, large.size() / 3);

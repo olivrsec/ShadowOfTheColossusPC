@@ -474,10 +474,23 @@ PromptProfile prompts()
 }
 }
 #else
+#if defined(__ANDROID__)
+#include <atomic>
+#include <jni.h>
+#endif
+
 namespace desktop_input {
 void initialize() {}
 void poll(bool) {}
+#if defined(__ANDROID__)
+namespace {
+    std::atomic<PromptStyle> androidPromptStyle{PromptStyle::PlayStation};
+}
+
+void gamepadActivity(PromptStyle style) { androidPromptStyle.store(style, std::memory_order_relaxed); }
+#else
 void gamepadActivity(PromptStyle) {}
+#endif
 Options options() { return {}; }
 void setOptions(const Options &) {}
 bool grabButton(bool held) { return held; }
@@ -491,9 +504,23 @@ MouseMotion takeMouseTravel() { return {}; }
 int boundCameraHorizontal() { return 0; }
 PromptProfile prompts()
 {
+#if defined(__ANDROID__)
+    static const auto fixed = manualStyle(launcherPromptMode());
+    return {fixed ? *fixed : androidPromptStyle.load(std::memory_order_relaxed)};
+#else
     static const PromptProfile profile{manualStyle(launcherPromptMode()).value_or(PromptStyle::PlayStation)};
     return profile;
+#endif
 }
 void resetAfterStateLoad() {}
 }
+
+#if defined(__ANDROID__)
+extern "C" JNIEXPORT void JNICALL
+Java_com_genisson_sotc_NativeGameActivity_nativeSetPromptStyle(JNIEnv *, jclass, jint style)
+{
+    using desktop_input::PromptStyle;
+    desktop_input::gamepadActivity(style == 1 ? PromptStyle::Xbox : PromptStyle::PlayStation);
+}
+#endif
 #endif
