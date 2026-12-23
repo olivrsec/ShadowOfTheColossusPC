@@ -121,17 +121,11 @@ namespace sotc_achievements
         return {colossusIds[(entry - first) / entrySize], flagAddress, mask};
     }
 
-    inline bool assistEnabled(const char *name)
-    {
-        const char *value = std::getenv(name);
-        return value && std::strcmp(value, "1") == 0;
-    }
-
     template <const GuestLayout &layout>
     inline bool assisted()
     {
         // The cheats are implemented only in the USA edition.
-        return &layout == &usa && (cheats::used || assistEnabled("SOTC_INFINITE_HEALTH") || assistEnabled("SOTC_INFINITE_GRIP"));
+        return &layout == &usa && cheats::used;
     }
 
     template <const GuestLayout &layout>

@@ -70,15 +70,6 @@ namespace
         assert(ctx.pc == caller);
     }
 
-    void enableAssists(bool enabled)
-    {
-#if defined(_WIN32)
-        assert(_putenv_s("SOTC_INFINITE_GRIP", enabled ? "1" : "") == 0);
-#else
-        assert(setenv("SOTC_INFINITE_GRIP", enabled ? "1" : "0", 1) == 0);
-#endif
-    }
-
     template <const GuestLayout &layout>
     void checkEdition()
     {
@@ -139,8 +130,8 @@ void ps2x::achievements::unlock(std::string_view id, bool casual)
 
 int main()
 {
-    enableAssists(true);
+    cheats::used = true;
     checkEdition<usa>();
     checkEdition<pal>();
-    enableAssists(false);
+    cheats::used = false;
 }
