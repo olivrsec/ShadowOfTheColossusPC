@@ -146,8 +146,8 @@ namespace
             {"The buttons shown in tutorials and menus. Keyboard and mouse shows your own keys.",
              "Os botões mostrados nos tutoriais e menus. Teclado e mouse mostra as suas teclas."},
             {"Field of view", "Campo de visão"},
-            {"Shows more around Wander while you play. Cutscenes keep their framing. USA edition.",
-             "Mostra mais ao redor de Wander enquanto você joga. As cenas mantêm o enquadramento. Edição americana."},
+            {"Shows more around Wander while you play. Cutscenes keep their framing. A wider view can run slower in some fights. USA edition.",
+             "Mostra mais ao redor de Wander enquanto você joga. As cenas mantêm o enquadramento. Uma visão mais aberta pode ficar mais lenta em algumas lutas. Edição americana."},
             {"Grab", "Agarrar"},
             {"Hold the button", "Segurar o botão"},
             {"Press once", "Apertar uma vez"},
@@ -325,7 +325,7 @@ namespace
          "Stretch fills the screen. Sharp uses the largest whole multiple of the original size."},
 #ifdef PS2X_DESKTOP_VIDEO
 #if !defined(__ANDROID__)
-        {kFieldOfView, "Field of view", "Shows more around Wander while you play. Cutscenes keep their framing. USA edition."},
+        {kFieldOfView, "Field of view", "Shows more around Wander while you play. Cutscenes keep their framing. A wider view can run slower in some fights. USA edition."},
 #endif
         {kVSync, "VSync", "Matches the picture to your monitor to reduce tearing."},
         {kFullscreen, "Fullscreen", "Uses the current monitor's resolution in fullscreen. F11 also toggles this."},

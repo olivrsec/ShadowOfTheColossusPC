@@ -45,6 +45,15 @@ stamina, and teleports to any colossus or save shrine. The game autosaves before
 a teleport. After you use a cheat, achievements you earn in that session are
 marked as assisted.
 
+**Sharp distance.** The PS2 fades far scenery into a small, blurry picture. This
+fork draws it at your resolution. Turn it off in **F1 → Renderer**.
+
+![Distant cliffs before and after Sharp distance](docs/sharp-distance.png)
+
+**Field of view.** Show more around Wander in **F1 → Video → Field of view**, up to
+30 degrees wider. Cutscenes keep their framing. A wider view can run slower in some
+fights.
+
 **Grab toggle.** Press the grab button once to hold on, and press it again to let
 go. It works on the mouse and on a controller. Turn it on in
 **F1 → Controls → Grab**.
@@ -63,7 +72,8 @@ resolution. Pick **Original** in **F1 → Quality** if you want the PS2 look.
   you need to go back.
 - Save messages follow the language of the menu.
 
-The mouse camera, autosave, cheats, tutorial keys, and widescreen need the USA disc.
+The mouse camera, autosave, cheats, tutorial keys, field of view, and widescreen need
+the USA disc.
 
 ## What you need
 
@@ -159,11 +169,10 @@ version uses the `data/player` folder next to the launcher.
 
 ## Known limits
 
-- On this fork, only Valus has been beaten from start to finish. Ten more fights
-  start correctly but have not been finished: Quadratus, Gaius, Phaedra, Barba,
-  Hydrus, Basaran, Dirge, Celosia, Pelagia, and Cenobia. The other five have not
-  been started. GenissonEmilio beat Valus, Quadratus, Hydrus, and Basaran on the
-  original port.
+- I beat the first three colossi on this fork: Valus, Quadratus, and Gaius. Eight
+  more fights start correctly but have not been finished: Phaedra, Barba, Hydrus,
+  Basaran, Dirge, Celosia, Pelagia, and Cenobia. The other five have not been
+  started. GenissonEmilio beat Hydrus and Basaran on the original port.
 - Some fog, shadow, and lighting effects differ from the PS2.
 - If the game stutters with VSync on, turn it off in **F1 → Video**.
 - The Cheats tab is not in the Android app.
