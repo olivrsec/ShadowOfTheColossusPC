@@ -1,19 +1,23 @@
 #include "runtime/desktop_input.h"
 #include "desktop_camera.h"
 #include <cstdlib>
+#include <iterator>
 #include <optional>
 #include <string_view>
 
 namespace desktop_input {
 namespace {
-    std::optional<PromptStyle> manualStyle()
+    int launcherPromptMode()
     {
         const auto *value = std::getenv("SOTC_BUTTON_PROMPTS");
-        const std::string_view mode = value ? value : "auto";
-        if (mode == "playstation") return PromptStyle::PlayStation;
-        if (mode == "xbox") return PromptStyle::Xbox;
-        if (mode == "keyboard") return PromptStyle::Keyboard;
-        return std::nullopt;
+        for (int i = 0; value && i < static_cast<int>(std::size(kPromptModes)); ++i)
+            if (std::string_view(value) == kPromptModes[i]) return i;
+        return 0;
+    }
+    std::optional<PromptStyle> manualStyle(int mode)
+    {
+        if (mode == 0) return std::nullopt;
+        return static_cast<PromptStyle>(mode - 1);
     }
 }
 
@@ -24,6 +28,7 @@ uint64_t PromptProfile::variant() const
     uint64_t hash = 0xcbf29ce484222325ull;
     for (const int code : codes)
         hash = (hash ^ static_cast<uint32_t>(code)) * 0x100000001b3ull;
+    hash = (hash ^ mouseCamera) * 0x100000001b3ull;
     return (hash << 2) | 2;
 }
 }
@@ -43,6 +48,7 @@ uint64_t PromptProfile::variant() const
 #include <mutex>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace desktop_input
 {
@@ -62,14 +68,14 @@ namespace {
         {"l3", KEY_LEFT_CONTROL, 0x0002}, {"r3", KEY_V, 0x0004},
         {"camera_left", KEY_LEFT, 0}, {"camera_right", KEY_RIGHT, 0},
         {"camera_up", KEY_PAGE_UP, 0}, {"camera_down", KEY_PAGE_DOWN, 0},
-        {"confirm", KEY_ENTER, 0x4000}, {"cancel", KEY_BACKSPACE, 0x2000},
+        {"confirm", KEY_ENTER, 0x4000}, {"cancel", KEY_BACKSPACE, 0x1000},
     };
     static_assert(std::size(defaultBindings) == static_cast<size_t>(Control::Count));
     std::array<Binding, std::size(defaultBindings)> bindings;
     std::array<bool, bindings.size()> previous{};
     bool mouseCamera = true, invertX = false, invertY = false;
     float sensitivity = 1.0f;
-    std::atomic<bool> grabToggle{false}, grabLatched{false};
+    std::atomic<bool> grabToggle{false}, grabLatched{false}, grabbing{false}, loadedGrab{false}, loadedHold{false}, grabWasHeld{false};
     bool captured = false, waitingRelease = true;
 #if defined(PS2X_HAVE_VULKAN)
     GLFWwindow *capturedWindow = nullptr;
@@ -80,7 +86,43 @@ namespace {
     int cameraKeysSnapshot = 0;
     PromptProfile promptSnapshot;
     PromptStyle lastStyle = PromptStyle::PlayStation, pendingPadStyle = PromptStyle::Xbox;
-    bool automaticPrompts = true, pendingPad = false;
+    int promptMode = 0;
+    bool pendingPad = false;
+
+    // Keeps the rest of the launcher's preferences as they are.
+    void savePromptMode()
+    {
+        const char *preferences = std::getenv("PS2X_LAUNCHER_PREFERENCES");
+        if (!preferences || !*preferences) return;
+        const std::filesystem::path path = preferences;
+        std::ifstream input(path);
+        const bool exists = input.is_open();
+        std::string text{std::istreambuf_iterator<char>(input), {}};
+        if (!exists) text = "{}\n";
+        input.close();
+        const std::string value = std::string("\"") + kPromptModes[promptMode] + '"';
+        constexpr std::string_view key = "\"button_prompts\"";
+        if (const auto at = text.find(key); at != std::string::npos) {
+            const auto open = text.find('"', at + key.size());
+            const auto close = open == std::string::npos ? open : text.find('"', open + 1);
+            if (close == std::string::npos) return;
+            text.replace(open, close + 1 - open, value);
+        }
+        else if (const auto brace = text.find('{'); brace != std::string::npos) {
+            const auto next = text.find_first_not_of(" \t\r\n", brace + 1);
+            const bool empty = next == std::string::npos || text[next] == '}';
+            text.insert(brace + 1, std::string(key) + ": " + value + (empty ? "" : ","));
+        }
+        else return;
+        auto pending = path;
+        pending += ".tmp";
+        std::ofstream file(pending);
+        file << text;
+        file.close();
+        std::error_code ec;
+        if (file) std::filesystem::rename(pending, path, ec);
+        else std::filesystem::remove(pending, ec);
+    }
     std::atomic<bool> resetPending{false};
     // Each wheel notch becomes a short weapon press followed by a release,
     // counted in guest pad reads so the game sees one edge per notch at any
@@ -122,8 +164,7 @@ void initialize()
     grabToggle = grabLatched = false;
     lastStyle = PromptStyle::PlayStation;
     pendingPad = false;
-    const auto style = manualStyle();
-    automaticPrompts = !style;
+    promptMode = launcherPromptMode();
     const char *path = std::getenv("PS2X_DESKTOP_INPUT");
     std::ifstream file;
     if (path) file.open(path);
@@ -145,12 +186,13 @@ void initialize()
         }
     }
     std::lock_guard<std::mutex> lock(mutex);
-    promptSnapshot.style = style.value_or(lastStyle);
+    promptSnapshot.style = manualStyle(promptMode).value_or(lastStyle);
+    promptSnapshot.mouseCamera = mouseCamera;
     for (size_t i = 0; i < bindings.size(); ++i)
         promptSnapshot.codes[i] = bindings[i].code;
 }
 
-Options options() { return {mouseCamera, invertX, invertY, grabToggle, sensitivity}; }
+Options options() { return {mouseCamera, invertX, invertY, grabToggle, sensitivity, promptMode}; }
 
 void setOptions(const Options &value)
 {
@@ -160,6 +202,17 @@ void setOptions(const Options &value)
     sensitivity = std::clamp(value.sensitivity, 0.1f, 5.0f);
     if (grabToggle.exchange(value.grabToggle) != value.grabToggle)
         grabLatched = false;
+    const int mode = std::clamp(value.promptMode, 0, static_cast<int>(std::size(kPromptModes)) - 1);
+    const bool newMode = std::exchange(promptMode, mode) != mode;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        promptSnapshot.style = manualStyle(promptMode).value_or(lastStyle);
+        promptSnapshot.mouseCamera = mouseCamera;
+    }
+    if (newMode) {
+        savePromptMode();
+        return;
+    }
     const char *profile = std::getenv("PS2X_DESKTOP_INPUT");
     if (!profile || !*profile)
         return;
@@ -190,15 +243,26 @@ void setOptions(const Options &value)
 
 bool grabButton(bool held)
 {
-    static bool wasHeld = false;
-    const bool pressed = held && !wasHeld;
-    wasHeld = held;
-    if (!grabToggle)
-        return held;
-    if (pressed)
+    const bool pressed = !grabWasHeld.exchange(held) && held;
+    if (pressed && grabToggle)
         grabLatched = !grabLatched;
-    return grabLatched;
+    if (held)
+        loadedHold = false;
+    return grabbing = grabToggle ? grabLatched.load() : held || loadedHold;
 }
+
+bool keepsGrab(bool gamepad)
+{
+    constexpr auto bit = defaultBindings[static_cast<size_t>(Control::Grab)].bit;
+    const bool held = gamepad || (read().buttons & bit);
+    grabWasHeld = held;
+    if (grabToggle)
+        return grabLatched;
+    return grabbing = loadedHold || (grabbing && held);
+}
+
+void noteLoadedGrab(bool held) { loadedGrab = held; }
+void releaseGrab() { grabLatched = loadedHold = false; }
 
 void gamepadActivity(PromptStyle style)
 {
@@ -254,13 +318,17 @@ void poll(bool menuBlocked)
     int cameraKeys = 0, notches = 0;
     bool desktopActivity = false;
     const float wheel = GetMouseWheelMove();
+    // Letting go of a colossus because a menu opened or closed would be a fall:
+    // grab alone does not wait for a release.
+    const auto &grab = bindings[static_cast<size_t>(Control::Grab)];
+    if (focused && !reset && down(grab.code)) next.buttons |= grab.bit;
     if (!active) waitingRelease = true;
     else {
         bool held = IsKeyDown(KEY_F1) || IsKeyDown(KEY_F3) || IsKeyDown(KEY_F5) || IsKeyDown(KEY_F8);
         std::array<bool, bindings.size()> current{};
         for (size_t i = 0; i < bindings.size(); ++i) {
             current[i] = down(bindings[i].code);
-            held |= current[i];
+            held |= current[i] && i != static_cast<size_t>(Control::Grab);
         }
         if (waitingRelease && !held) waitingRelease = false;
         if (!waitingRelease) {
@@ -320,7 +388,7 @@ void poll(bool menuBlocked)
         if ((wheelQueue > 0) != (notches > 0)) wheelQueue = 0;
         wheelQueue = std::clamp(wheelQueue + notches, -kWheelQueue, kWheelQueue);
     }
-    if (automaticPrompts && active) {
+    if (promptMode == 0 && active) {
         // When both arrive during one host poll, a deliberate pad input wins
         // over a mouse delta sampled in that same interval.
         if (padActivity) lastStyle = pendingPadStyle;
@@ -341,7 +409,9 @@ void resetAfterStateLoad()
     std::lock_guard<std::mutex> lock(mutex);
     snapshot = {};
     mouseSnapshot = mouseTravel = {};
-    grabLatched = false;
+    const bool loaded = loadedGrab.exchange(false);
+    grabLatched = loaded && grabToggle;
+    loadedHold = loaded && !grabToggle;
     cameraKeysSnapshot = 0;
     wheelQueue = wheelPhase = 0;
     sampledAt = Clock::now();
@@ -411,6 +481,9 @@ void gamepadActivity(PromptStyle) {}
 Options options() { return {}; }
 void setOptions(const Options &) {}
 bool grabButton(bool held) { return held; }
+bool keepsGrab(bool) { return false; }
+void noteLoadedGrab(bool) {}
+void releaseGrab() {}
 State read() { return {}; }
 MouseMotion mouseMotion() { return {}; }
 void claimMouseCamera(bool) {}
@@ -418,7 +491,7 @@ MouseMotion takeMouseTravel() { return {}; }
 int boundCameraHorizontal() { return 0; }
 PromptProfile prompts()
 {
-    static const PromptProfile profile{manualStyle().value_or(PromptStyle::PlayStation)};
+    static const PromptProfile profile{manualStyle(launcherPromptMode()).value_or(PromptStyle::PlayStation)};
     return profile;
 }
 void resetAfterStateLoad() {}

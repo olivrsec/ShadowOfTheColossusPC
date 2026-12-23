@@ -22,6 +22,8 @@
 // Not yet: the second texture and mip levels.
 
 #include "sotc_button_prompts.h"
+#include "sotc_caption_prompts.h"
+#include "sotc_shadow_volume.h"
 #include "sotc_texture_mods.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -76,6 +78,7 @@ namespace sotc_native
     uint32_t g_cameraContext = 0;
     uint64_t g_frame = 0;
     uint64_t g_stateEpoch = 0;
+    constexpr uint32_t kUsaPad = 0x0118D680u; // sotc_option_input::usa.pad: port one's held buttons
     uint32_t g_frameDraws = 0;
     uint32_t g_modelDraws = 0; // 3D draws this frame
 
@@ -569,6 +572,35 @@ namespace sotc_native
         g_buttonPromptVariant = g_buttonPrompts.variant();
     }
 
+    // The game moves Wander elsewhere after a fight or a death. A grab kept by
+    // the press-once option would leave him crawling there.
+    void releaseGrabWhenMoved()
+    {
+        constexpr uint32_t kPlayer = 0x01465EA4u, kPosition = 0xA0u;
+        constexpr float kFar = 50.0f; // a gallop covers less than 2 in a frame
+        static float last[3];
+        static uint64_t epoch = ~0ull;
+        const uint32_t player = g_palNativePreview ? 0u : word(kPlayer) & 0x1FFFFFFu;
+        if (!player || player > PS2_RAM_SIZE - kPosition - sizeof(last))
+            return;
+        float now[3];
+        std::memcpy(now, g_ram + player + kPosition, sizeof(now));
+        // A loaded state moves him too, with its own grab.
+        if (epoch == g_stateEpoch && std::hypot(now[0] - last[0], now[1] - last[1], now[2] - last[2]) > kFar)
+            desktop_input::releaseGrab();
+        epoch = g_stateEpoch;
+        std::memcpy(last, now, sizeof(last));
+    }
+
+    // The US picture with the words under the map, by format and name.
+    bool namesMapWords(uint32_t header)
+    {
+        constexpr char name[] = "pause_font3_e";
+        const uint32_t physicalHeader = header & 0x1FFFFFFu;
+        return physicalHeader >= 0xEu && (word(header + 0x1Cu) & 0x00FFFFFFu) == 0x00881014u &&
+            std::memcmp(g_ram + physicalHeader - 0xEu, name, sizeof(name)) == 0;
+    }
+
     uint64_t texture(uint32_t header, uint32_t repeatWidth = 0)
     {
         if (!native_renderer::tuning().fastHooks)
@@ -931,8 +963,22 @@ namespace sotc_native
                 std::memcmp(g_ram + physicalHeader - 0x1Eu, name, sizeof(name)) == 0 &&
                 contentHash(header + word(header + 0x14u), pixelBytes, 0xcbf29ce484222325ull) == 0x47e7bfe4c9bd629dull;
         };
+        const auto captionSheetOf = [&]
+        {
+            // The US tutorial messages, checked like the atlas.
+            // The words under the map are one more sheet.
+            constexpr char name[] = "wanda_cap_e_alert_";
+            const uint32_t physicalHeader = header & 0x1FFFFFFu;
+            if (g_palNativeCompare ||
+                !(namesMapWords(header) ||
+                  ((format & 0x00FFFFFFu) == 0x00991014u && physicalHeader >= 0x1Eu &&
+                   std::memcmp(g_ram + physicalHeader - 0x1Eu, name, sizeof(name) - 1u) == 0)))
+                return 0;
+            return sotc_caption_prompts::identify(contentHash(header + word(header + 0x14u), pixelBytes, 0xcbf29ce484222325ull));
+        };
         bool changedInPlace = false;
         bool buttonAtlas = false;
+        int captionSheet = 0;
         if (native_renderer::tuning().fastHooks)
         {
             // Fast hooks: a hash of the texture's bytes (every level, the
@@ -945,6 +991,7 @@ namespace sotc_native
                 uint64_t frame = ~0ull, sampled = 0, key = 0, verifiedAt = 0;
                 bool rewritten = false;
                 bool buttonAtlas = false;
+                int captionSheet = 0;
             };
             static WayMemo<ContentMemo, 512> memos;
             static uint64_t epoch = 0;
@@ -957,25 +1004,29 @@ namespace sotc_native
             {
                 key = memo.key;
                 buttonAtlas = memo.buttonAtlas;
+                captionSheet = memo.captionSheet;
                 memo.frame = g_frame;
             }
             else
             {
                 key = fullKey();
                 buttonAtlas = isButtonAtlas();
+                captionSheet = captionSheetOf();
                 // Sparse samples cannot prove that streamed or animated bytes
                 // are unchanged. Check every byte periodically and on return
                 // after a gap; once animated, check fully on every frame.
                 changedInPlace = found && key != memo.key && memo.frame + 2u >= g_frame;
                 const bool rewritten = found && (memo.rewritten || changedInPlace);
-                memo = {header, g_frame, sampled, key, g_frame, rewritten, buttonAtlas};
+                memo = {header, g_frame, sampled, key, g_frame, rewritten, buttonAtlas, captionSheet};
             }
         }
         else {
             key = fullKey(); // diagnostic slow path must not reuse sparse keys either
             buttonAtlas = isButtonAtlas();
+            captionSheet = captionSheetOf();
         }
-        if (buttonAtlas) key = sotc_button_prompts::textureKey(key, g_buttonPromptVariant);
+        if (!g_buttonPromptVariant) captionSheet = 0; // the original picture, or a texture pack's
+        if (buttonAtlas || captionSheet) key = sotc_button_prompts::textureKey(key, g_buttonPromptVariant);
         if (key == kIntroCreditAtlas && native_renderer::hasTexture(kPaddedIntroCreditAtlas))
             return kPaddedIntroCreditAtlas;
         // Like the native font pages, repeat crops are derived textures.
@@ -1009,14 +1060,14 @@ namespace sotc_native
             if (checked % 200u == 0u)
                 std::fprintf(stderr, "[tex-check] %llu textures, %llu mismatches\n", (unsigned long long)checked, (unsigned long long)mismatched);
         }
-        const auto decode = [src, key, width, height, header, psm, buttonAtlas, repeatWidth, compare = g_palNativeCompare,
-                             prompts = buttonAtlas ? g_buttonPrompts : desktop_input::PromptProfile{}]
+        const auto decode = [src, key, width, height, header, psm, buttonAtlas, captionSheet, repeatWidth, compare = g_palNativeCompare,
+                             prompts = buttonAtlas || captionSheet ? g_buttonPrompts : desktop_input::PromptProfile{}]
             (sotc_texture_mods::Texture &texture)
         {
             const auto &replacementDir = sotc_texture_mods::replacements();
             const auto &exportDir = sotc_texture_mods::dumps();
-            const bool replace = !compare && !buttonAtlas && !replacementDir.empty();
-            const bool exportOriginal = !compare && !buttonAtlas && !exportDir.empty();
+            const bool replace = !compare && !buttonAtlas && !captionSheet && !replacementDir.empty();
+            const bool exportOriginal = !compare && !buttonAtlas && !captionSheet && !exportDir.empty();
             static const char *rawDumpDir = std::getenv("SOTC_TEXDUMP_DIR");
             const char *rawDump = compare ? nullptr : rawDumpDir;
             static const bool mipmaps = std::getenv("SOTC_NATIVE_NOMIPS") == nullptr;
@@ -1045,6 +1096,8 @@ namespace sotc_native
                 repairIntroHorizonSeam(texture.pixels.data(), width);
             if (buttonAtlas)
                 sotc_button_prompts::apply(texture.pixels.data(), texture.pixels.size(), prompts);
+            if (captionSheet)
+                sotc_caption_prompts::apply(texture.pixels.data(), texture.pixels.size(), captionSheet, prompts);
             if (rawDump)
             {
                 // Keep the existing address-based RGBA capture for diagnostics.
@@ -2435,6 +2488,7 @@ namespace sotc_native
             g_frame = frame;
             sampleUsaViewport();
             sampleButtonPrompts();
+            releaseGrabWhenMoved();
             gcovDump(frame);
             g_frameDraws = 0;
             g_skinnedDraws = 0;
@@ -2565,6 +2619,11 @@ namespace sotc_native
         syncLayersFromSdk(g_ram);
         return g_layers.empty() ? fallback : g_layers.back();
     }
+    // Drawn with the player's keys, which need its sprites adjusted (flush2D).
+    bool isMapWords(uint32_t header)
+    {
+        return g_buttonPrompts.style == desktop_input::PromptStyle::Keyboard && !g_palNativeCompare && namesMapWords(header);
+    }
     constexpr uint32_t kScreenCopy = 1u; // a 2D "header" for 0x10f37c8's screen copy
     constexpr uint32_t kPreviousFrame = 2u; // and for feedbackBlur's display buffer (the last frame shown)
     uint32_t g_requested = 0;       // NTO2 header of the last texTransRequest
@@ -2657,6 +2716,8 @@ namespace sotc_native
             }
             else
                 state.texture = font ? palFontTexture(a.batchHeader) : texture(a.batchHeader);
+            if (!repeat && !font && isMapWords(a.batchHeader))
+                sotc_caption_prompts::splitMapWords(a.batch);
             if (state.texture == kPaddedIntroCreditAtlas)
                 for (auto &vertex : a.batch)
                     vertex.u *= 0.5f;
@@ -3526,12 +3587,19 @@ namespace sotc_native
         const bool offScreen = ra >= 0x01085640u && ra < 0x01085E40u;
         if (offScreen)
             captureBossFan(start, end);
-        // 0x10f3fb0's strips (the heat haze behind the bird) sample the copy
-        // of the screen 0x10f37c8 made in their layer (UV in its 256 x 256 texels).
-        const bool haze = ra >= 0x010F3FB0u && ra < 0x010F4890u;
+        // The motion blur strips of limbs and the bird (0x10f3fb0), the sword
+        // (0x13fdd68) and the torch (0x13fe740) sample the copy of the screen
+        // 0x10f37c8 / 0x13fdb28 made in their layer (UV in its 256 x 256 texels).
+        // Both also set ALPHA 0x44, which is not one of the k2D writes: without
+        // it the strips kept the last draw's, black after a subtractive one.
+        const bool blurStrip = (ra >= 0x010F3FB0u && ra < 0x010F4890u) || (ra >= 0x013FDD68u && ra < 0x013FF118u);
         const uint32_t requested = g_requested;
-        if (haze)
+        const uint64_t alpha = g_2d.alpha;
+        if (blurStrip)
+        {
             g_requested = kScreenCopy;
+            g_2d.alpha = 0x44u;
+        }
         if (!off && !offScreen && start && end > start + 0x20u && end - start < 0x100000u && word(0x0118B5B0u) == 0u)
         {
             const uint32_t layer = currentLayer(25u);
@@ -3545,6 +3613,8 @@ namespace sotc_native
             feedGlPacket(start + 0x20u, end, layer);
         }
         g_requested = requested;
+        if (blurStrip)
+            g_2d.alpha = alpha;
         g_glEnd(rdram, ctx, runtime);
     }
 
@@ -3992,7 +4062,6 @@ namespace sotc_native
     // + weight (the fraction), w = n; the vertex is the sum over the first
     // n + 1 components of weight x (palette matrix index, camera space).
     std::vector<native_renderer::Vertex> g_volume;
-    constexpr float kShadowNear = 0.1f;
 
     void shadowDispHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
@@ -4048,7 +4117,7 @@ namespace sotc_native
         static std::vector<Strip> strips;
         strips.clear();
         readBatches(batch, bytes, strips);
-        auto toCamera = [&](const BatchVertex &v, float out[3])
+        auto toCamera = [&](const BatchVertex &v, sotc_shadow_volume::Point &out)
         {
             if (!skinnedShadow)
             {
@@ -4069,64 +4138,25 @@ namespace sotc_native
                     out[r] += w * (b[r] * v.x + b[4 + r] * v.y + b[8 + r] * v.z + b[12 + r]);
             }
         };
-        auto put = [&](const float *p)
+        static std::vector<sotc_shadow_volume::Point> corners, triangles;
+        triangles.clear();
+        for (const Strip &strip : strips)
         {
+            corners.resize(strip.size());
+            for (size_t i = 0; i < strip.size(); ++i)
+                toCamera(strip[i], corners[i]);
+            for (size_t i = 2; i < strip.size(); ++i)
+                triangles.insert(triangles.end(), {corners[i - 2], corners[i - 1], corners[i]});
+        }
+        g_volume.clear();
+        sotc_shadow_volume::build(triangles, d, [](const sotc_shadow_volume::Point &p) {
             native_renderer::Vertex v{};
             v.x = p[0];
             v.y = p[1];
             v.z = p[2];
             v.r = v.g = v.b = v.a = 0x80; // the shared fragment stage drops alpha 0
             g_volume.push_back(v);
-        };
-        g_volume.clear();
-        for (const Strip &strip : strips)
-            for (size_t i = 2; i < strip.size(); ++i)
-            {
-                float a[3], b[3], c[3];
-                toCamera(strip[i - 2], a);
-                toCamera(strip[i - 1], b);
-                toCamera(strip[i], c);
-                const float u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, w[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-                const float n[3] = {u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]};
-                const float facing = n[0] * d[0] + n[1] * d[1] + n[2] * d[2];
-                if (facing == 0.0f)
-                    continue; // degenerate (strip joins) or edge-on
-                if (facing > 0.0f)
-                    std::swap(b, c); // the near face looks away from the extrusion
-                // Each extrusion edge cut at z = 0.1 as microcode 8 does, so
-                // the far cap stays in front of the camera; a triangle with
-                // an edge wholly behind it is dropped.
-                float *near[3] = {a, b, c};
-                float far[3][3];
-                bool behind = false;
-                for (int k = 0; k < 3; ++k)
-                {
-                    for (int r = 0; r < 3; ++r)
-                        far[k][r] = near[k][r] + d[r];
-                    const float zn = near[k][2], zf = far[k][2];
-                    if (zn <= kShadowNear && zf <= kShadowNear)
-                        behind = true;
-                    else if (zf < kShadowNear || zn < kShadowNear)
-                    {
-                        float *out = zf < kShadowNear ? far[k] : near[k];
-                        const float *in = zf < kShadowNear ? near[k] : far[k];
-                        const float t = (in[2] - kShadowNear) / (in[2] - out[2]);
-                        for (int r = 0; r < 3; ++r)
-                            out[r] = in[r] + (out[r] - in[r]) * t;
-                    }
-                }
-                if (behind)
-                    continue;
-                // Closed prism, faces outwards: near (a, b, c), far reversed, sides.
-                put(a), put(b), put(c);
-                put(far[0]), put(far[2]), put(far[1]);
-                for (int k = 0; k < 3; ++k)
-                {
-                    const int l = (k + 1) % 3;
-                    put(near[k]), put(far[k]), put(far[l]);
-                    put(near[k]), put(far[l]), put(near[l]);
-                }
-            }
+        });
         if (g_volume.empty())
             return;
         float projection[16];
@@ -4454,6 +4484,7 @@ namespace sotc_native
         // with ZTE GEQUAL. Colour is drawn and depth is tested, but no
         // particle writes Z, including normal and subtractive materials.
         state.noDepthWrite = true;
+        state.particle = true;
         state.order = layer;
         state.fogged = false;
         native_renderer::draw(mesh, camera, state);
@@ -5854,7 +5885,10 @@ namespace sotc_native {
             g_packetChangedInPlace=false; g_skinnedPackets.clear(); g_skinnedPacketBytes=0; g_litPackets={}; g_skinnedIds={};
             g_bossMask.id.store(0); g_bossMask.frame.store(~0ull); g_bossMask.hash=0; g_bossMask.slot=0; g_bossMask.rgba.clear();
             ps2_stats::vif1Chains.store(s.counter);
-            g_ram=runtime.memory().getRDRAM(); g_cameraContext=s.camera; g_frame=s.frame; g_frameDraws=s.frameDraws; g_modelDraws=s.modelDraws;
+            g_ram=runtime.memory().getRDRAM(); g_cameraContext=s.camera;
+            constexpr uint32_t kR1 = 0x0008u; // in the game's own button order
+            desktop_input::noteLoadedGrab(!g_palNativePreview && (word(kUsaPad) & kR1));
+            g_frame=s.frame; g_frameDraws=s.frameDraws; g_modelDraws=s.modelDraws;
             g_skinnedDraws=s.skinnedDraws; g_bloomRan=s.bloom; g_requested=s.requested; g_haveViewLights=s.haveLights;
             g_meshMaterial = {};
             g_titleBackdropDrawn = false;

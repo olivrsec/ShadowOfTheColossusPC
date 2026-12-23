@@ -284,12 +284,16 @@ void main()
 in vec4 vColor;
 in vec4 vScreen;
 uniform sampler2D uTex, uBackground, uReflection, uRefraction;
-uniform vec4 uFogA;      // start, width, steps, fogged
 uniform vec4 uFogB;      // clip near, fog per pixel, vertex fog, base
 uniform vec4 uFogC;      // scale, lod K, lod scale, max lod (-1: hardware footprint)
 uniform vec4 uFogColour; // rgb, textured mode
+#ifdef PARTICLE // only what particles use: dust covers the screen many times over
+const vec4 uFogA = vec4(0.0), uDebug = vec4(0.0), uAlphaTest = vec4(0.0);
+#else
+uniform vec4 uFogA;      // start, width, steps, fogged
 uniform vec4 uDebug;
 uniform vec4 uAlphaTest; // FB_ONLY enabled, GS byte reference, depth-only phase
+#endif
 out vec4 oColor;
 
 float rippleOffset(float band, vec2 ripple)
@@ -320,7 +324,11 @@ vec3 sampleMirror(vec2 uv, vec2 ripple)
 
 void main()
 {
+#ifdef PARTICLE
+    const float textured = 1.0;
+#else
     float textured = uFogColour.w;
+#endif
     vec2 screen = vScreen.xy / vScreen.z * 0.5 + 0.5;
     float depth = vUV.z;
     // Textured 5 and 4 sample pictures this renderer drew (y-up in GL) at
@@ -966,6 +974,7 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
     struct Renderer
     {
         GLuint mainProgram = 0, quadProgram = 0;
+        GLuint particleProgram = 0; // the main program cut down to PARTICLE (0: not built)
         GLuint skinProgram = 0; // the main program posing a skinned mesh's bind pose first (0: not built)
         GLuint shadowVolumeProgram = 0;
         GLint shadowClipLocation = -1;
@@ -1189,10 +1198,10 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
         {
             uClip, uDirections, uColours, uMisc, uFogA, uFogB, uFogC, uFogColour, uDebug, uAlphaTest, kMainUniforms
         };
-        // [0] mainProgram, [1] skinProgram (the same uniforms, kept apart).
-        GLint mainLocation[2][kMainUniforms] = {};
-        float mainLast[2][kMainUniforms][16] = {};
-        int mainLastCount[2][kMainUniforms] = {};
+        // [0] mainProgram, [1] skinProgram, [2] particleProgram (the same uniforms, kept apart).
+        GLint mainLocation[3][kMainUniforms] = {};
+        float mainLast[3][kMainUniforms][16] = {};
+        int mainLastCount[3][kMainUniforms] = {};
         int mainSlot = 0; // the one in use
         GLint skinPaletteLocation = -1;
         uint64_t skinPaletteSent = ~0ull; // frame << 32 | handle: what skinProgram's palette holds
@@ -1460,7 +1469,7 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
                 return;
             glUseProgram(p);
             boundProgram = p;
-            mainSlot = p == skinProgram && skinProgram ? 1 : 0;
+            mainSlot = p == skinProgram && skinProgram ? 1 : (p == particleProgram && particleProgram ? 2 : 0);
         }
 
         // The main vertex program posing a skinned mesh first: up to three
@@ -1601,9 +1610,12 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
                 if (!skinProgram)
                     std::cerr << "[native:gl] no skinning program: skinned meshes posed on the CPU" << std::endl;
             }
-            for (int slot = 0; slot < 2; ++slot)
+#if !defined(PS2X_NATIVE_VITA)
+            particleProgram = program(kMainVertex, (std::string("#define PARTICLE\n") + kMainFragment).c_str(), {"aPos", "aNormal", "aColor", "aUV"});
+#endif
+            for (int slot = 0; slot < 3; ++slot)
             {
-                const GLuint p = slot ? skinProgram : mainProgram;
+                const GLuint p = slot == 2 ? particleProgram : (slot ? skinProgram : mainProgram);
                 if (!p)
                     continue;
                 glUseProgram(p);
@@ -1614,7 +1626,7 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
                 glUniform1i(glGetUniformLocation(p, "uBackground"), 1);
                 glUniform1i(glGetUniformLocation(p, "uReflection"), 2);
                 glUniform1i(glGetUniformLocation(p, "uRefraction"), 3);
-                if (slot)
+                if (slot == 1)
                     skinPaletteLocation = glGetUniformLocation(p, "uPalette");
             }
             if (skinProgram && skinPaletteLocation < 0)
@@ -3071,7 +3083,8 @@ float4 main(float4 vUV : TEXCOORD0, uniform sampler2D uSrc, uniform sampler2D uS
                 if (skinned && (!skinProgram || !d.state.skinPalette))
                     continue;
                 const bool stencilOnly = shadowClipLocation >= 0 && d.state.shadowVolume && !skinned;
-                useProgram(stencilOnly ? shadowVolumeProgram : (skinned ? skinProgram : mainProgram));
+                const bool particle = particleProgram && d.state.particle && !d.state.debugColour && textures.count(d.state.texture);
+                useProgram(stencilOnly ? shadowVolumeProgram : (skinned ? skinProgram : (particle ? particleProgram : mainProgram)));
 #if !defined(PS2X_NATIVE_VITA)
                 const float noAlphaTest[4] = {};
 #endif

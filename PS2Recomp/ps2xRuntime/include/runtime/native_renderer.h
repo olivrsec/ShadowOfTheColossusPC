@@ -267,6 +267,7 @@ namespace native_renderer
         // under AREF (SotC's water: vertex alpha 0x20 < 0x40), so what is drawn
         // after it on or just under the surface (the rings) is not hidden.
         bool noDepthWrite = false;
+        bool particle = false; // textured, blended, no depth write, none of the special samplings below
         bool overlay = false; // a second pass over the same geometry: depth equal passes, no depth write
         bool screen = false; // 2D: positions already in clip space, no depth test or write
         // A 2D draw tested against the picture's depth (no write), as the GS

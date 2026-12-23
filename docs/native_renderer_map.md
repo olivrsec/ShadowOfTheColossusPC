@@ -114,8 +114,9 @@ stencil count modulo 256 against the scene's Z. `shadowDraw` reduces that
 buffer (256 -> 128 -> 256) and darkens the picture by it.
 
 Natively: stencil volumes (front +1, back -1, depth clamped so the caps at
-z = 0.1 stay), the counted pixels resampled through the game's 256 → 128
-→ 256 mask sizes before compositing. The default mask footprint is fixed in
+z = 0.1 stay). The walls two neighbouring prisms share cancel in the count and
+are not drawn (`sotc_shadow_volume.h`). The counted pixels are resampled
+through the game's 256 → 128 → 256 mask sizes before compositing. The default mask footprint is fixed in
 game pixels. `SOTC_SHADOW_BLUR` selects the old quarter-size Gaussian filter
 for comparisons. The composite darkens by 0.5 (`SOTC_SHADOW_AMOUNT`;
 `SOTC_SHADOW_HARD` darkens without filtering,

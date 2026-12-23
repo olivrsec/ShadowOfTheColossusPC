@@ -20,6 +20,7 @@ namespace desktop_input
         PromptStyle style = PromptStyle::PlayStation;
         // Raylib/GLFW key code, -(button + 1) for mouse, or zero for unbound.
         std::array<int, static_cast<size_t>(Control::Count)> codes{};
+        bool mouseCamera = true;
         int code(Control control) const { return codes[static_cast<size_t>(control)]; }
         uint64_t variant() const;
     };
@@ -30,14 +31,25 @@ namespace desktop_input
     // Guest thread reads only this synchronized snapshot, never GLFW state.
     State read();
     PromptProfile prompts();
-    // The in-game Controls tab. Saved to the launcher's keyboard and mouse profile.
+    // The launcher's button_prompts choices, in the order the Controls tab shows them.
+    inline constexpr const char *kPromptModes[] = {"auto", "playstation", "xbox", "keyboard"};
+    // The in-game Controls tab. Saved to the launcher's keyboard and mouse profile,
+    // and promptMode to its preferences.
     struct Options {
         bool mouseCamera = true, invertX = false, invertY = false, grabToggle = false;
         float sensitivity = 1.0f;
+        int promptMode = 0; // index in kPromptModes
     };
     Options options();
     void setOptions(const Options &options);
     // Guest side: with grabToggle on, a press of `held` switches it on or off.
     bool grabButton(bool held);
+    // While the host menu has the input: whether a hold from before goes on.
+    // `gamepad`: the controller's own button is down.
+    bool keepsGrab(bool gamepad);
+    // The loaded state had grab pressed: it stays held until the player presses it.
+    void noteLoadedGrab(bool held);
+    // Ends a hold that outlives its button, from grabToggle or a loaded state.
+    void releaseGrab();
     void resetAfterStateLoad();
 }

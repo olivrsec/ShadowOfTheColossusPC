@@ -452,7 +452,12 @@ bool readLocalPad(uint8_t *data)
     uint16_t btns = 0xFFFFu;
     const auto gamepad = ps2pad::readGamepad();
     if (hostmenu::inputBlocked())
-        return true; // the settings menu owns the controller: nothing pressed
+    {
+        // The settings menu owns the controller: nothing pressed but a hold from before.
+        if (desktop_input::keepsGrab(gamepad.index >= 0 && gamepad.buttons[GAMEPAD_BUTTON_RIGHT_TRIGGER_1]))
+            data[3] &= static_cast<uint8_t>(~(PAD_R1 >> 8));
+        return true;
+    }
     const bool useGamepad = gamepad.index >= 0;
     auto clearBit = [&btns](uint16_t mask)
     { btns &= ~mask; };

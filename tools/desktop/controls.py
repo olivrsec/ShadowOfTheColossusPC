@@ -20,7 +20,7 @@ ACTIONS = (
     ("l3", "L3", 341), ("r3", "R3", 86),
     ("camera_left", "Câmera para a esquerda", 263), ("camera_right", "Câmera para a direita", 262),
     ("camera_up", "Câmera para cima", 266), ("camera_down", "Câmera para baixo", 267),
-    ("confirm", "Confirmar nos menus · ✕", 257), ("cancel", "Voltar nos menus · ○", 259),
+    ("confirm", "Confirmar nos menus · ✕", 257), ("cancel", "Voltar nos menus · △", 259),
 )
 DEFAULTS = {key: default for key, _, default in ACTIONS}
 SWITCHES = ("mouse_camera", "invert_x", "invert_y", "grab_toggle")

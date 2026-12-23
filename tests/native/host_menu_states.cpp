@@ -358,6 +358,10 @@ int main()
     assert(hostmenu::valueText(hostmenu::kMouseSensitivity) == "0.9");
     hostmenu::change(hostmenu::kGrab, 1);
     assert(desktop_input::fixtureOptions.grabToggle);
+    hostmenu::change(hostmenu::kButtonPrompts, -1);
+    assert(hostmenu::valueText(hostmenu::kButtonPrompts) == "Keyboard and mouse");
+    hostmenu::change(hostmenu::kButtonPrompts, 1);
+    assert(hostmenu::valueText(hostmenu::kButtonPrompts) == "Last device used");
     hostmenu::change(hostmenu::kAutosave, 1);
     assert(hostmenu::settings().autosaveMinutes == 10);
     for (const int minutes : {5, 2, 0, 15})

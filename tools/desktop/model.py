@@ -460,6 +460,7 @@ class Library:
         # The native backend supplies the same defaults when no profile exists.
         from controls import Controls
         environment["PS2X_DESKTOP_INPUT"] = str(Controls(self).path)
+        environment["PS2X_LAUNCHER_PREFERENCES"] = str(self.directory / PREFERENCES)
         from graphics import Graphics
         selected = Graphics(self).selected()
         environment["SOTC_SHADER"] = str(selected) if selected else ""

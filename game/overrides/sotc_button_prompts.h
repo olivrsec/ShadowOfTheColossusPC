@@ -248,11 +248,14 @@ namespace sotc_button_prompts
             const int y = area.y + (area.height - height) / 2;
             const Pixel ink{240, 236, 226, alpha}, body{41, 42, 45, alpha};
             const Pixel wheel{115, 110, 101, alpha}, selected{255, 198, 91, alpha};
-            const char active = button == 1 ? 'L' : button == 2 ? 'R' : 'C';
+            const char active = button == 1 ? 'L' : button == 2 ? 'R' : button ? 'C' : 0;
             for (int row = 0; row < height; ++row)
                 for (int column = 0; column < width; ++column) {
-                    const char part = shape[(2 * row + 1) * shapeHeight / (2 * height)]
-                                           [(2 * column + 1) * shapeWidth / (2 * width)];
+                    const int shapeRow = (2 * row + 1) * shapeHeight / (2 * height);
+                    const int shapeColumn = (2 * column + 1) * shapeWidth / (2 * width);
+                    // A lit wheel spans three columns: one is too thin to tell apart.
+                    const char part = button == 3 && shapeRow >= 2 && shapeRow <= 6 && std::abs(shapeColumn - 5) <= 1
+                        ? 'C' : shape[shapeRow][shapeColumn];
                     if (part == '.') continue;
                     const Pixel &color = !sideButton && part == active ? selected :
                         part == 'X' ? ink : part == 'C' ? wheel : body;
@@ -307,7 +310,7 @@ namespace sotc_button_prompts
             else if (code >= KEY_RIGHT && code <= KEY_UP) arrow(area, code, ink);
             else {
                 auto name = keyLabel(code);
-                if (area.width < 15) {
+                if (static_cast<int>(name.size()) * 4 - 1 > area.width) { // no room for gaps between letters
                     if (code == KEY_SPACE) name = "SPC";
                     if (code == KEY_ENTER) name = "ENT";
                 }
@@ -348,7 +351,7 @@ namespace sotc_button_prompts
         const Control faces[]{Control::Jump, Control::Action, Control::Horse, Control::Attack};
         for (int i = 0; i < 4; ++i) {
             int binding = code(faces[i]);
-            if (i == 1 && !binding) binding = code(Control::Cancel);
+            if (i == 0 && !binding) binding = code(Control::Cancel);
             if (i == 2 && !binding) binding = code(Control::Confirm);
             atlas.replace({20 * i, 20, 19, 18}, binding);
         }
@@ -365,8 +368,10 @@ namespace sotc_button_prompts
         atlas.replace({74, 39, 18, 19}, down);
         atlas.replace({92, 39, 18, 19}, left);
 
-        // The map draws the stick diagrams without the click labels. Keep the
-        // original artwork at x=1..16 and x=37..52 and replace only L3/R3 ink.
+        // Only the map draws the stick diagrams, next to words that name the
+        // keys instead (sotc_caption_prompts).
+        atlas.clear({0, 60, 18, 16});
+        atlas.clear({36, 60, 18, 16});
         constexpr Cell leftClick{18, 63, 17, 11}, rightClick{54, 63, 18, 11};
         atlas.label(leftClick, code(Control::L3), atlas.clear(leftClick));
         atlas.label(rightClick, code(Control::R3), atlas.clear(rightClick));

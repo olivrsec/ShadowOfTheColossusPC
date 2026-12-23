@@ -11,6 +11,7 @@
 #include "../../game/overrides/sotc_bow_aim.h"
 #include "../../game/overrides/sotc_mouse_camera.h"
 #include "../../game/overrides/sotc_button_prompts.h"
+#include "../../game/overrides/sotc_caption_prompts.h"
 #include "../../game/overrides/sotc_option_input.h"
 
 namespace fixture {
@@ -103,7 +104,7 @@ void testPromptAtlas()
     assert(painted != source);
     assert(std::equal(painted.begin() + (128 * 80 * 4), painted.end(), source.begin() + (128 * 80 * 4)));
     for (size_t i = 3; i < painted.size(); i += 4) assert(painted[i] == 23 || painted[i] == 0);
-    // The map samples the stick artwork separately from its adjacent labels.
+    // The stick artwork, which only the map shows, goes; the labels beside it change.
     bool leftClickPainted = false, rightClickPainted = false;
     for (int y = 59; y < 77; ++y)
         for (int x = 0; x < 74; ++x) {
@@ -112,7 +113,10 @@ void testPromptAtlas()
             const bool rightLabel = x >= 54 && x < 72 && y >= 63 && y < 74;
             if (leftLabel) leftClickPainted |= painted[pixel] == 254;
             else if (rightLabel) rightClickPainted |= painted[pixel] == 254;
-            else assert(std::equal(painted.begin() + pixel, painted.begin() + pixel + 4, source.begin() + pixel));
+            else {
+                const bool stick = (x < 18 || (x >= 36 && x < 54)) && y >= 60 && y < 76;
+                assert(painted[pixel + 3] == (stick ? 0 : 23));
+            }
         }
     assert(leftClickPainted && rightClickPainted);
     // A remap changes the attack cell and its cache identity; other cells round-trip.
@@ -153,6 +157,88 @@ void testPromptAtlas()
     profile.style = PromptStyle::Xbox;
     sotc_button_prompts::apply(original.data(), original.size(), profile);
     assert(original != source);
+}
+
+// A sheet with ink wherever a message keeps text: the text survives, the icon goes.
+void testCaptions()
+{
+    using namespace desktop_input;
+    namespace captions = sotc_caption_prompts;
+    assert(captions::identify(0xfc29a06d7f69371cull) == 1 && captions::identify(1) == 0);
+    auto profile = prompts();
+    const auto at = [](int x, int y) { return static_cast<size_t>((y * captions::kSize + x) * 4); };
+    std::vector<uint8_t> source(captions::kSize * captions::kSize * 4);
+    for (size_t i = 3; i < source.size(); i += 4) source[i] = 64;
+    for (int y = 26; y < 37; ++y)
+        for (int x = 190; x < 310; ++x)
+        {
+            const bool icon = x >= 230 && x < 248;
+            if (x >= 226 && x < 252 && !icon) continue;
+            source[at(x, y)] = icon ? 78 : 222;
+        }
+    const auto count = [](const std::vector<uint8_t> &pixels, uint8_t red)
+    {
+        size_t n = 0;
+        for (size_t i = 0; i < pixels.size(); i += 4) n += pixels[i] == red;
+        return n;
+    };
+    profile.style = PromptStyle::PlayStation;
+    auto painted = source;
+    captions::apply(painted.data(), painted.size(), 1, profile);
+    assert(painted == source);
+    // Every key the profile accepts, alone and everywhere at once, stays inside its box.
+    for (const auto style : {PromptStyle::Keyboard, PromptStyle::Xbox})
+        for (int code = -7; code <= 348; ++code)
+        {
+            profile.style = style;
+            profile.codes.fill(code);
+            for (int sheet = 1; sheet <= 3; ++sheet)
+            {
+                painted = source;
+                captions::apply(painted.data(), painted.size(), sheet, profile);
+                for (int y = 0; y < captions::kSize; ++y)
+                    for (int x : {captions::kLeft - 1, captions::kRight})
+                        assert(std::equal(&painted[at(x, y)], &painted[at(x, y)] + 4, &source[at(x, y)]));
+                if (sheet != 1) continue;
+                assert(count(painted, 222) == count(source, 222) && count(painted, 78) == 0);
+            }
+        }
+}
+
+// The map's words: only "Right Left Analog Stick" changes, and only for a keyboard.
+void testMapWords()
+{
+    using namespace desktop_input;
+    namespace captions = sotc_caption_prompts;
+    assert(captions::identify(captions::kMapWords) == captions::kMapSheet);
+    auto profile = prompts();
+    const std::vector<uint8_t> source(captions::kMapSize * captions::kMapSize * 4, 77);
+    for (const auto style : {PromptStyle::PlayStation, PromptStyle::Xbox, PromptStyle::Keyboard})
+        for (int code = -7; code <= 348; ++code)
+        {
+            profile.style = style;
+            profile.codes.fill(code);
+            auto painted = source;
+            captions::apply(painted.data(), painted.size(), captions::kMapSheet, profile);
+            assert((painted == source) == (style != PromptStyle::Keyboard));
+            for (size_t i = 0; i < painted.size(); ++i)
+            {
+                const size_t x = i / 4 % captions::kMapSize, y = i / 4 / captions::kMapSize;
+                const bool words = x >= 83 && x < 218 && y >= 225 && y < 240;
+                const bool second = x >= 143 && x < 218 && y >= 185 && y < 200;
+                if (!words && !second) assert(painted[i] == 77);
+            }
+        }
+    // The game's sprites, right to left: only the words on the line of "Left" move.
+    struct Vertex { float u, v, y; };
+    std::vector<Vertex> sprites;
+    for (const auto [u, v, y] : {Vertex{187.5f, 225.5f, 0.585f}, {144.5f, 225.5f, 0.585f}, {219.5f, 225.5f, 0.585f}, {187.5f, 225.5f, 0.661f},
+                                 {144.5f, 225.5f, 0.661f}, {117.5f, 225.5f, 0.585f}, {83.5f, 225.5f, 0.661f}, {147.5f, 15.5f, 0.585f}})
+        sprites.insert(sprites.end(), 6, Vertex{u / captions::kMapSize, v / captions::kMapSize, y});
+    const auto before = sprites;
+    captions::splitMapWords(sprites);
+    for (size_t i = 0; i < sprites.size(); ++i)
+        assert((sprites[i].v != before[i].v) == (i < 12));
 }
 
 template <const sotc_bow_aim::Edition &edition>
@@ -463,6 +549,37 @@ int main(int argc, char **argv)
     focused = false; poll(); assert(!cursor); assert(packet(data) == 0);
     focused = true; poll(); assert(packet(data) == 0);
     neutral();
+    // Grab goes on through the menu, a window switch does not press anything new,
+    // and the other controls work while it is held.
+    const int grabKey = desktop_input::prompts().code(desktop_input::Control::Grab);
+    const auto hold = [&](bool down) { if (grabKey < 0) mouse[-grabKey - 1] = down; else keys[grabKey] = down; };
+    hold(true); poll(); assert(packet(data) == 0x0800);
+    menu = true; poll(); assert(packet(data) == 0x0800);
+    menu = false; poll(); assert(packet(data) == 0x0800);
+    poll(); keys[KEY_SPACE] = true; poll(); assert(packet(data) == 0x1800); keys[KEY_SPACE] = false;
+    menu = true; hold(false); poll(); assert(packet(data) == 0);
+    hold(true); poll(); assert(packet(data) == 0); // pressed in the menu
+    hold(false); menu = false; neutral(); assert(packet(data) == 0);
+    {
+        auto options = desktop_input::options();
+        options.grabToggle = true;
+        desktop_input::setOptions(options);
+        hold(true); poll(); packet(data); hold(false); poll(); assert(packet(data) == 0x0800);
+        menu = true; poll(); assert(packet(data) == 0x0800);
+        menu = false; poll(); assert(packet(data) == 0x0800);
+        desktop_input::resetAfterStateLoad(); assert(packet(data) == 0);
+        desktop_input::noteLoadedGrab(true); desktop_input::resetAfterStateLoad(); assert(packet(data) == 0x0800);
+        desktop_input::releaseGrab(); assert(packet(data) == 0); neutral(); neutral();
+        hold(true); poll(); packet(data); hold(false); poll(); assert(packet(data) == 0x0800);
+        options.grabToggle = false;
+        desktop_input::setOptions(options);
+        neutral(); neutral(); assert(packet(data) == 0);
+        desktop_input::noteLoadedGrab(true); menu = true;
+        desktop_input::resetAfterStateLoad(); assert(packet(data) == 0x0800);
+        menu = false; neutral(); neutral(); assert(packet(data) == 0x0800);
+        hold(true); poll(); assert(packet(data) == 0x0800);
+        hold(false); poll(); assert(packet(data) == 0);
+    }
     // Loading releases keyboard/mouse latches, including a held quickload key.
     mouse[0] = true; keys[KEY_F8] = true; poll();
     desktop_input::resetAfterStateLoad(); assert(packet(data) == 0);
@@ -511,6 +628,8 @@ int main(int argc, char **argv)
     neutral();
     assert(prompt() == PromptStyle::Keyboard);
     testPromptAtlas();
+    testCaptions();
+    testMapWords();
     physical[0].index = 0;
     physical[0].axes[GAMEPAD_AXIS_LEFT_X] = 0.12f;
     physical[0].buttons[GAMEPAD_BUTTON_RIGHT_FACE_DOWN] = true;
@@ -566,6 +685,30 @@ int main(int argc, char **argv)
         poll(); assert(prompt() == fixed);
         physical[1].buttons[GAMEPAD_BUTTON_RIGHT_FACE_UP] = false;
         keys[KEY_B] = true; poll(); assert(prompt() == fixed);
+    }
+    // The Controls tab switches the icons at once and keeps the launcher's other preferences.
+    {
+        const std::string file = std::string(argv[1]) + ".preferences.json";
+        const auto stored = [&] { std::ifstream in(file); return std::string{std::istreambuf_iterator<char>(in), {}}; };
+        setenv("PS2X_LAUNCHER_PREFERENCES", file.c_str(), 1);
+        std::ofstream(file) << "{\n  \"button_prompts\": \"keyboard\",\n  \"language\": \"en\"\n}\n";
+        auto options = desktop_input::options();
+        assert(options.promptMode == 3);
+        options.promptMode = 1;
+        desktop_input::setOptions(options);
+        assert(prompt() == PromptStyle::PlayStation);
+        assert(stored() == "{\n  \"button_prompts\": \"playstation\",\n  \"language\": \"en\"\n}\n");
+        std::ofstream(file) << "{\"language\": \"en\"}";
+        options.promptMode = 2;
+        desktop_input::setOptions(options);
+        assert(prompt() == PromptStyle::Xbox && stored() == "{\"button_prompts\": \"xbox\",\"language\": \"en\"}");
+        std::remove(file.c_str());
+        options.promptMode = 0;
+        desktop_input::setOptions(options);
+        neutral(); keys[KEY_B] = true; poll();
+        assert(prompt() == PromptStyle::Keyboard && stored() == "{\"button_prompts\": \"auto\"}\n");
+        std::remove(file.c_str());
+        unsetenv("PS2X_LAUNCHER_PREFERENCES");
     }
     for (auto &pad : physical) pad = {};
     neutral();

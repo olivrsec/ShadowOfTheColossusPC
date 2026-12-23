@@ -122,6 +122,11 @@ namespace
             {"Invert mouse vertically", "Inverter mouse na vertical"},
             {"Swaps left and right.", "Troca esquerda e direita."},
             {"Swaps up and down.", "Troca cima e baixo."},
+            {"Button icons", "Ícones dos botões"},
+            {"Last device used", "Último dispositivo usado"},
+            {"Keyboard and mouse", "Teclado e mouse"},
+            {"The buttons shown in tutorials and menus. Keyboard and mouse shows your own keys.",
+             "Os botões mostrados nos tutoriais e menus. Teclado e mouse mostra as suas teclas."},
             {"Grab", "Agarrar"},
             {"Hold the button", "Segurar o botão"},
             {"Press once", "Apertar uma vez"},
@@ -260,6 +265,7 @@ namespace
         kInvertX,
         kInvertY,
         kGrab,
+        kButtonPrompts,
         kAutosave,
         kPauseUnfocused,
 #endif
@@ -315,6 +321,8 @@ namespace
         {kMouseCamera, "Mouse camera", "Turns the camera with the mouse. R puts the camera behind Wander."},
         {kGrab, "Grab",
          "Hold: Wander lets go when you release the button. Press once: he holds on until you press it again. Works on the mouse and on a controller."},
+        {kButtonPrompts, "Button icons",
+         "The buttons shown in tutorials and menus. Keyboard and mouse shows your own keys."},
     };
 #endif
     const Item kSystemItems[] = {
@@ -351,7 +359,7 @@ namespace
         {"Debug", nullptr, -1},
         {"Sound", kSoundItems, 1},
 #ifdef HOSTMENU_DESKTOP
-        {"Controls", kControlsItems, 5},
+        {"Controls", kControlsItems, 6},
 #endif
         // The campaign language comes last, shown only when it can change.
 #ifdef PS2X_DESKTOP_VIDEO
@@ -584,6 +592,11 @@ namespace
         case kInvertX: return T(desktop_input::options().invertX ? "On" : "Off");
         case kInvertY: return T(desktop_input::options().invertY ? "On" : "Off");
         case kGrab: return T(desktop_input::options().grabToggle ? "Press once" : "Hold the button");
+        case kButtonPrompts:
+        {
+            constexpr const char *names[] = {"Last device used", "PlayStation", "Xbox", "Keyboard and mouse"};
+            return T(names[desktop_input::options().promptMode]);
+        }
         case kAutosave:
             return g_settings.autosaveMinutes == 0 ? T("Off") : std::to_string(g_settings.autosaveMinutes) + " min";
         case kPauseUnfocused: return T(g_settings.pauseUnfocused ? "On" : "Off");
@@ -688,13 +701,19 @@ namespace
         case kInvertX:
         case kInvertY:
         case kGrab:
+        case kButtonPrompts:
         {
             auto options = desktop_input::options();
             if (id == kMouseSensitivity) options.sensitivity = std::round((options.sensitivity + 0.1f * dir) * 10.0f) / 10.0f;
             else if (id == kMouseCamera) options.mouseCamera = !options.mouseCamera;
             else if (id == kInvertX) options.invertX = !options.invertX;
             else if (id == kInvertY) options.invertY = !options.invertY;
-            else options.grabToggle = !options.grabToggle;
+            else if (id == kGrab) options.grabToggle = !options.grabToggle;
+            else
+            {
+                constexpr int count = static_cast<int>(std::size(desktop_input::kPromptModes));
+                options.promptMode = (options.promptMode + count + dir) % count;
+            }
             desktop_input::setOptions(options);
             return;
         }
