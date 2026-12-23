@@ -6,8 +6,9 @@ the game. The desktop launcher remains available separately.
 
 ## Playing on Android
 
-1. Download and install the signed [Android 0.2.2 ARM64 APK](https://github.com/GenissonEmilio/ShadowOfTheColossusPC/releases/tag/android-v0.2.2).
-   It requires Android 9 or later, ARM64 and OpenGL ES 3.0.
+1. Download and install the `.apk` from
+   [Releases](https://github.com/olivrsec/ShadowOfTheColossusPC/releases/latest).
+   This fork's Android version is untested. It requires Android 9 or later, ARM64 and OpenGL ES 3.0.
 2. Copy your own North American **SCUS-97472** PS2 ISO to the phone. Open the
    launcher and select **Import ISO** (**Importar ISO**).
 3. Wait while the app extracts the disc and prepares the ARM64 game runner.
@@ -26,13 +27,14 @@ process termination can interrupt preparation. Select **Prepare game**
 if the disc was already extracted. Later launches reuse the verified runner
 for the current disc and kit. [Preparation kit details](../../tools/android/kit/README.md)
 
-The portable APK uses the application ID `com.genisson.sotc.mobile`. The
+The portable APK uses the application ID `com.olivrsec.sotc.mobile`, so it installs
+beside GenissonEmilio's app and keeps its own saves. The
 memory card stays in app-private `files/memcards` across disc imports, retries
 and updates signed with the same key. Quick states can carry across updates
 with a compatible state format and matching disc. A new preparation kit can
 require an initial build. Later launches use its cache. For development, the GitHub
 Actions APK uses the CI runner's debug key, and APKs under
-`com.genisson.sotc` have separate storage.
+`com.olivrsec.sotc` have separate storage.
 
 ### Interface language
 

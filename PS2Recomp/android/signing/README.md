@@ -51,7 +51,7 @@ version code planned for the release:
 
 `assembleRelease` fails if signing configuration is absent or its keystore is
 missing. Debug builds and the ROM-free CI need no release credentials. The
-signed public app uses `com.genisson.sotc.mobile` and imports the private
+signed public app uses `com.olivrsec.sotc.mobile` and imports the private
 game bundle prepared from the player's disc. Development builds keep their own
 app data and saves.
 

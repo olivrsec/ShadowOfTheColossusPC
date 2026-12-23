@@ -132,6 +132,25 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/sotc-standalone-android/ShadowOfTheColossus-android-arm64-standalone-debug.apk"
           cd "$RUNNER_TEMP/sotc-standalone-android"
           sha256sum ShadowOfTheColossus-android-arm64-standalone-debug.apk > ShadowOfTheColossus-android-arm64-standalone-debug.apk.sha256
+      - name: Build the release installer for signing
+        working-directory: PS2Recomp/android
+        env:
+          SOTC_KEYSTORE_FILE: ${{ runner.temp }}/ci-only.p12
+          SOTC_KEYSTORE_PASSWORD: ci-only-key
+          SOTC_KEY_ALIAS: ci-only
+          SOTC_KEY_PASSWORD: ci-only-key
+        run: |
+          # A key made for this run only. The maintainer signs the APK again before publishing it.
+          keytool -genkeypair -keystore "$SOTC_KEYSTORE_FILE" -storetype PKCS12 -storepass "$SOTC_KEYSTORE_PASSWORD" \
+            -alias "$SOTC_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 30 -dname "CN=CI only"
+          version="$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' ../../tools/desktop/model.py)"
+          IFS=. read -r major minor patch <<< "$version"
+          bash gradlew assembleRelease -PsotcPortable=true -PsotcOnDeviceKit="$RUNNER_TEMP/sotc-apk-kit" \
+            -PsotcVersionName="$version" -PsotcVersionCode=$((major * 10000 + minor * 100 + patch)) --no-daemon --max-workers=2
+          apk=app/build/outputs/apk/release/app-release.apk
+          python3 ../../tools/android/verify_on_device_apk.py "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$apk"
+          cp "$apk" "$RUNNER_TEMP/sotc-standalone-android/ShadowOfTheColossusPC-$version-android-arm64-ci-key.apk"
       - name: Compile GLES, widescreen, Bionic RNG, state identity and touch input fixtures
         run: |
           clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++"

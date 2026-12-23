@@ -2,7 +2,7 @@
 
 ![Wander striking Valus in a looping pixel-art animation](docs/shadow-of-the-colossus-banner.gif)
 
-Play the PS2 version of Shadow of the Colossus on your PC. The launcher reads
+Play the PS2 version of Shadow of the Colossus on your PC or Android phone. The launcher reads
 your own disc and compiles the game on your computer. You do not need an
 emulator or a BIOS.
 
@@ -10,8 +10,16 @@ This is a fork of [GenissonEmilio's port](https://github.com/GenissonEmilio/Shad
 maintained by olivrsec. It adds a mouse camera, autosave, and more control over
 the game while you play.
 
-**[Download the latest release](https://github.com/olivrsec/ShadowOfTheColossusPC/releases/latest)** (Linux).
-There is no Windows package yet.
+**[Download the latest release](https://github.com/olivrsec/ShadowOfTheColossusPC/releases/latest)**
+
+| System | State |
+| --- | --- |
+| Linux | Tested. This is the version I play. |
+| Windows | **Untested.** It passes the automatic checks, but nobody has played it yet. |
+| Android | **Untested.** It passes the automatic checks, but nobody has played it yet. |
+
+If you try the Windows or Android version, please
+[tell me how it went](https://github.com/olivrsec/ShadowOfTheColossusPC/issues).
 
 ## What this fork adds
 
@@ -61,19 +69,27 @@ The mouse camera, autosave, cheats, tutorial keys, and widescreen need the USA d
 
 - Your own disc image: **SCUS-97472** (USA) or **SCES-53326** (Europe), as
   `.iso`, `.7z`, `.zip`, or `.rar`
-- 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04, Fedora 40)
+- 64-bit Linux with glibc 2.39 or newer (Ubuntu 24.04, Fedora 40), or 64-bit
+  Windows 10 version 1903 or newer
 - A CPU with SSE4.1 and a GPU with OpenGL 3.3
 - 8 GB of RAM and 15 GB of free disk space
+
+On a phone: Android 9 or newer, a 64-bit ARM processor, OpenGL ES 3.0, and the USA
+disc as `.iso`.
 
 An Intel Core i5-13420H with its integrated graphics runs the opening areas at
 about 60 FPS at twice the PS2 resolution.
 
 ## Install
 
-1. Download the `.AppImage` or the `.tar.gz` from
+1. Download the file for your system from
    [Releases](https://github.com/olivrsec/ShadowOfTheColossusPC/releases/latest).
-2. Make the AppImage executable and open it, or extract the archive and open
-   `ShadowOfTheColossusPC`.
+2. Open the launcher:
+   - **Linux:** make the `.AppImage` executable and open it, or extract the
+     `.tar.gz` and open `ShadowOfTheColossusPC`.
+   - **Windows:** extract the whole `.zip` and open `ShadowOfTheColossusPC.exe`.
+   - **Android:** install the `.apk` and follow the
+     [Android guide](PS2Recomp/android/README.md).
 3. Choose your disc image.
 4. Wait for the first build. It takes about 8 minutes on the i5 above. Later
    launches start the game without building it again.
@@ -81,7 +97,7 @@ about 60 FPS at twice the PS2 resolution.
 
 If the AppImage does not open, run it with `--appimage-extract-and-run`.
 
-The launcher checks this repository for new versions. The `.tar.gz` can update
+The PC launcher checks this repository for new versions. The `.tar.gz` can update
 itself. With the AppImage, the launcher opens the download page for you.
 
 ## Controls
@@ -150,7 +166,7 @@ version uses the `data/player` folder next to the launcher.
   original port.
 - Some fog, shadow, and lighting effects differ from the PS2.
 - If the game stutters with VSync on, turn it off in **F1 → Video**.
-- This repository includes the Android code, but I do not publish an Android app.
+- The Cheats tab is not in the Android app.
 
 Found a bug? [Open an issue](https://github.com/olivrsec/ShadowOfTheColossusPC/issues)
 and attach `last-game.log`. It is in `~/.local/share/ShadowOfTheColossusPC`, or in
