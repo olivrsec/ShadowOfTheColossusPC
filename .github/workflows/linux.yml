@@ -54,6 +54,12 @@ jobs:
           [[ "$FORCE_COMPILER_BUILD" != true ]] || options+=(--force-build)
           python3 tools/desktop/release/select_compiler.py linux-x86_64 \
             "$RUNNER_TEMP/sotc-previous-linux.tar.gz" --allow-recipe-refresh "${options[@]}"
+      - name: Reuse compiled files from earlier builds
+        uses: actions/cache@v4
+        with:
+          path: build/ccache
+          key: linux-ccache-${{ github.sha }}
+          restore-keys: linux-ccache-
       - name: Build ROM-free compiler and desktop package
         if: ${{ env.COMPILER_VERSION == '' }}
         run: tools/linux/build.sh
