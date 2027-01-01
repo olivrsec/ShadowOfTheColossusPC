@@ -1,6 +1,7 @@
 name: Linux native port
 on:
   push:
+    branches: [main, next]
     paths-ignore: ['docs/**', 'README.md', '.recomp.json']
   pull_request:
     paths-ignore: ['docs/**', 'README.md', '.recomp.json']
