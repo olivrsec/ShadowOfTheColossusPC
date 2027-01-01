@@ -1,6 +1,7 @@
 name: Desktop Vulkan diagnostics
 on:
   push:
+    branches: [main, next]
     paths:
       - '.github/workflows/vulkan-desktop.yml'
       - 'PS2Recomp/vulkan-lab/**'
