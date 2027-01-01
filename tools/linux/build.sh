@@ -8,8 +8,10 @@ if [[ "${1:-}" == --refresh-runtime ]]; then
   native='./celosia configure && nice -n 10 cmake --build build/cmake --target ps2_runtime -j2 && python3 tools/desktop/release/runtime_refresh.py artifacts/compiler build/cmake linux-x86_64'
 fi
 docker build --cpuset-cpus=0,1 -t sotc-linux-builder -f tools/linux/Dockerfile .
+# Compiled files are kept in build/ccache, so the next build only compiles what changed.
 docker run --rm --init --cpus=2 -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e CELOSIA_CMAKE_ARGS='-DPS2X_ENABLE_DEBUG_UI=OFF -DPS2X_ENABLE_IOP_RPC_TRACE=OFF -DCMAKE_CXX_FLAGS=-msse4.1 -DPS2X_ENABLE_VULKAN=ON -DPS2X_VULKAN_INCLUDE_DIR=/opt/sotc-vulkan-headers/usr/include' \
+  -e CCACHE_DIR=/src/build/ccache -e CCACHE_MAXSIZE=500M \
+  -e CELOSIA_CMAKE_ARGS='-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DPS2X_ENABLE_DEBUG_UI=OFF -DPS2X_ENABLE_IOP_RPC_TRACE=OFF -DCMAKE_CXX_FLAGS=-msse4.1 -DPS2X_ENABLE_VULKAN=ON -DPS2X_VULKAN_INCLUDE_DIR=/opt/sotc-vulkan-headers/usr/include' \
   -v "$root:/src:z" sotc-linux-builder bash -c "$native"
 # The GTK packager is intentionally separate from the C++ compilation kit.
 docker build --cpuset-cpus=0,1 -t sotc-desktop-builder -f tools/desktop/release/Dockerfile .
